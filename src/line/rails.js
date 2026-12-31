@@ -126,8 +126,8 @@ class Places {
 }
 
 export class Rails {
-  /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones */
-  constructor(tracks, parts, spec, reach) {
+  /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones @param {Map<Track, number[][]>} [decks] ranges of bridges without ballast */
+  constructor(tracks, parts, spec, reach, decks = new Map()) {
     this.group = new Group();
     this.group.name = 'rails';
     this.tracks = tracks;
@@ -164,6 +164,11 @@ export class Rails {
     }
     const turnouts = plan(new Map(tracks.map((t) => [t.id, t])));
     this.gaps = gaps(turnouts);
+    for (const [t, ranges] of decks) {
+      if (!this.gaps.has(t)) this.gaps.set(t, {});
+      const g = this.gaps.get(t);
+      for (const kind of ['sleepers', 'ballast']) g[kind] = [...(g[kind] ?? []), ...ranges];
+    }
     this.turnouts = new Turnouts(turnouts, { sections, sweep, materials: this.materials, parts, places: this.places });
     this.group.add(this.turnouts.group);
     this.near = [];

@@ -26,6 +26,7 @@ export class Cameras {
       side: { label: '線路際', update: () => this.#side() },
       top: { label: '上空', update: () => this.#top() },
     };
+    this.fixed = null;                                                     // { eye, to, fov } on the line: a camera anywhere, for pictures
     this.#input(element);
   }
 
@@ -51,9 +52,20 @@ export class Cameras {
     const { camera } = this.app;
     this.dt = dt;
     camera.near = this.room === 'out' ? (this.id === 'walk' ? 0.15 : 0.3) : 0.08;
-    this.views[this.id].update();
+    if (this.fixed) this.#stand(this.fixed); else this.views[this.id].update();
     camera.updateProjectionMatrix();
     return this;
+  }
+
+  #stand({ eye, to, fov = 50 }) {
+    const { camera } = this.app;
+    this.eye.copy(eye);
+    camera.fov = fov;
+    camera.up.copy(UP);
+    camera.position.set(0, 0, 0);
+    camera.lookAt(to.x - eye.x, to.y - eye.y, to.z - eye.z);
+    this.shade.copy(to).sub(eye).normalize().multiplyScalar(45).add(eye);
+    this.reach = 80;
   }
 
   #walk() {

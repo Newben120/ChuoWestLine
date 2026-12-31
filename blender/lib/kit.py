@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 
 # name: (base colour linear RGB, metallic, roughness)
+# In sets (lib/sets.py) only four finishes are left, chosen from these numbers, and the colour goes to the corners.
 MATS = {
     'concrete': ((0.40, 0.385, 0.355), 0.0, 0.88),
     'concrete_dark': ((0.20, 0.19, 0.175), 0.0, 0.9),
@@ -30,6 +31,27 @@ MATS = {
     'paint_yellow': ((0.85, 0.52, 0.02), 0.0, 0.45),
     'rubber': ((0.02, 0.02, 0.02), 0.0, 0.75),
     'stone': ((0.33, 0.315, 0.29), 0.0, 0.95),
+    'asphalt': ((0.105, 0.103, 0.10), 0.0, 0.93),
+    'coping': ((0.46, 0.45, 0.42), 0.0, 0.85),
+    'tactile': ((0.62, 0.40, 0.035), 0.0, 0.7),
+    'brick': ((0.21, 0.075, 0.045), 0.0, 0.9),
+    'rail_green': ((0.050, 0.098, 0.082), 0.1, 0.6),       # painted girders and railings
+    'mesh_green': ((0.045, 0.19, 0.13), 0.1, 0.55),
+    'steel_white': ((0.66, 0.67, 0.66), 0.1, 0.5),
+    'steel_cream': ((0.60, 0.55, 0.42), 0.1, 0.55),
+    'roof_sheet': ((0.42, 0.44, 0.45), 0.25, 0.5),
+    'stainless': ((0.50, 0.51, 0.52), 0.9, 0.34),
+    'aluminium': ((0.55, 0.56, 0.57), 0.7, 0.42),
+    'plastic_blue': ((0.03, 0.12, 0.42), 0.0, 0.4),
+    'plastic_orange': ((0.80, 0.22, 0.02), 0.0, 0.4),
+    'plastic_red': ((0.55, 0.02, 0.02), 0.0, 0.4),
+    'glass': ((0.10, 0.13, 0.14), 0.0, 0.05),
+    'glow_white': ((1.0, 0.98, 0.93), 0.0, 0.5),
+    'glow_green': ((0.05, 1.0, 0.45), 0.0, 0.5),
+    'glow_red': ((1.0, 0.05, 0.03), 0.0, 0.5),
+    'glow_orange': ((1.0, 0.42, 0.05), 0.0, 0.5),
+    'picture': ((1.0, 1.0, 1.0), 0.0, 0.45),                # wears the image of the set
+    'picture_cut': ((1.0, 1.0, 1.0), 0.0, 0.8),             # the same with holes
 }
 
 
@@ -66,6 +88,7 @@ class Part:
         self.name = name
         self.bm = bmesh.new()
         self.shade = self.bm.verts.layers.float_color.new('Color')
+        self.uv = self.bm.loops.layers.uv.new('UVMap')
         self.slots = []
 
     def _take(self, piece, mat, shade=None, matrix=None):
@@ -147,6 +170,24 @@ class Part:
         rings = [[c + d * h + (u * math.cos(t) + w * math.sin(t)) * max(r, 1e-5) for t in (2 * math.pi * k / sides for k in range(sides))] for r, h in profile]
         return self.loft(rings, mat, shade)
 
+    def sheet(self, corners, mat, rect=(0, 0, 1, 1), shade=None, both=False):
+        """Flat piece with a picture. corners: lower left, lower right, upper right, upper left as the reader sees it. rect: from Atlas.rects."""
+        if mat not in self.slots:
+            self.slots.append(mat)
+        u0, v0, u1, v1 = rect
+        s = shade or 1.0
+        for back in ((0, 1) if both else (0,)):
+            vs = [self.bm.verts.new(Vector(c)) for c in corners]
+            for v in vs:
+                v[self.shade] = (s, s, s, 1)
+            f = self.bm.faces.new(list(reversed(vs)) if back else vs)
+            f.material_index = self.slots.index(mat)
+            f.smooth = False
+            place = dict(zip(vs, [(u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0), (u0, 1 - v0)]))
+            for l in f.loops:
+                l[self.uv].uv = place[l.vert]
+        return self
+
     def copy(self, other, matrix):
         """Adds a finished Part again, moved by a matrix."""
         remap = [self.slots.index(m) if m in self.slots else (self.slots.append(m) or len(self.slots) - 1) for m in other.slots]
@@ -159,7 +200,9 @@ class Part:
         for f in other.bm.faces:
             vs = [new[v] for v in f.verts]
             g = self.bm.faces.new(reversed(vs) if flip else vs)
-            g.material_index, g.smooth = remap[f.material_index], True
+            g.material_index, g.smooth = remap[f.material_index], f.smooth
+            for a, l in zip(reversed(f.loops) if flip else f.loops, g.loops):
+                l[self.uv].uv = a[other.uv].uv
         return self
 
     def finish(self, sharp=32, parent=None):
@@ -192,6 +235,6 @@ def export(path, objects):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=path, export_format='GLB', use_selection=True, export_yup=False, export_apply=True, export_extras=True, export_animations=False,
-        export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_tangents=False, export_texcoords=True,
+        export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False, export_tangents=False, export_texcoords=True,
     )
     print(f'{os.path.basename(path)}: {len(objects)} parts, {triangles(objects)} triangles, {os.path.getsize(path) / 1024:.0f} KB')

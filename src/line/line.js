@@ -3,13 +3,29 @@ import { curveLimit } from '../train/driver.js';
 
 /** Tracks, stations and paths of the section. */
 export class Line {
-  /** @param {object} route data/route.json @param {object} section data/section.json @param {object} operation data/operation.json */
-  constructor(route, section, operation) {
+  /** @param {object} route data/route.json @param {object} section data/section.json @param {object} operation data/operation.json @param {object} [structures] data/structures.json */
+  constructor(route, section, operation, structures = { sets: {} }) {
     this.section = section;
     this.operation = operation;
     this.tracks = new Map(route.tracks.map((t) => [t.id, new Track(t)]));
     this.paths = new Map(Object.entries(section.paths).filter(([, v]) => Array.isArray(v)).map(([id, pieces]) => [id, new Path(this.tracks, pieces)]));
     this.main = this.tracks.get('down');
+    this.built = this.#ranges(structures, (s) => [s.from, s.to]);
+    this.decks = this.#ranges(structures, (s) => s.openDeck);
+  }
+
+  /** Ranges along the down track, as ranges of every track beside it. @returns {Map<Track, number[][]>} */
+  #ranges({ sets }, pick) {
+    const map = new Map([...this.tracks.values()].map((t) => [t, []]));
+    for (const range of Object.values(sets).map(pick).filter(Boolean)) {
+      const [a, b] = range.map((s) => this.main.at(s));
+      for (const [t, list] of map) {
+        const [p, q] = [a, b].map((e) => t.nearest(e.x, e.z));
+        if (t === this.main) list.push(range);
+        else if (Math.min(p.distance, q.distance) < 30 && Math.abs(p.s - q.s) > 1) list.push([Math.min(p.s, q.s), Math.max(p.s, q.s)]);
+      }
+    }
+    return map;
   }
 
   /** Path along a main track with some of the detours of data/section.json. @param {'down' | 'up'} main @param {string[]} via @returns {string} its id */

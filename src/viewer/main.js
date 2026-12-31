@@ -3,6 +3,7 @@ import route from '../../data/route.json';
 import section from '../../data/section.json';
 import operation from '../../data/operation.json';
 import trackSpec from '../../data/track.json';
+import structures from '../../data/structures.json';
 import timetable from '../../data/timetable.json';
 import formationData from '../../vendor/k20/data/formation.json';
 import displays from '../../vendor/k20/data/displays.json';
@@ -13,6 +14,7 @@ import { Ground } from '../line/ground.js';
 import { Line } from '../line/line.js';
 import { Parts } from '../line/parts.js';
 import { Rails } from '../line/rails.js';
+import { Scenery } from '../line/scenery.js';
 import { Structures } from '../line/structures.js';
 import { Conductor, Driver } from '../train/crew.js';
 import { Fleet, Hero } from '../train/fleet.js';
@@ -63,27 +65,29 @@ class App {
     this.pace = 1;
     this.day = query.get('day') === 'holiday' ? 'holiday' : 'weekday';
     this.saloons = new Map();
-    this.line = new Line(route, section, operation);
+    this.line = new Line(route, section, operation, structures);
     addEventListener('resize', () => this.#resize());
     this.#resize();
   }
 
   async load() {
     const progress = (v) => { $('load').querySelector('progress').value = v; };
-    const [{ formation, errors }, ground, parts, ...stocks] = await Promise.all([
+    const [{ formation, errors }, ground, parts, scenery, ...stocks] = await Promise.all([
       loadFormation({
         formation: formationData, displays, dimensions, interior, lampLights: false, resolveUrl: (def) => `${BASE}k20/${def.id}.glb`,
         onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
       }),
       Ground.load(`${BASE}world/`),
       Parts.load(`${BASE}parts/`, ['track']),
+      Scenery.load(`${BASE}sets/`),
       Stock.load(`${BASE}trains/`, 'k20'),
       Stock.load(`${BASE}trains/`, 'a4'),
     ]);
     if (errors.length) console.warn(...errors);
     this.formation = formation;
     this.ground = ground;
-    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 });
+    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks);
+    this.scenery = scenery;
     this.structures = new Structures(this.line);
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
     this.hero = new Hero(formation);
@@ -92,7 +96,7 @@ class App {
       plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
     });
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
-    this.world.add(ground.group, this.rails.group, this.structures.group, this.fleet.group);
+    this.world.add(ground.group, this.rails.group, this.structures.group, scenery.group, this.fleet.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line);
     this.cameras = new Cameras(this, $('view'));
@@ -111,6 +115,13 @@ class App {
     this.walker.stand(at ?? '千種', query.get('platform') ?? undefined, query.has('s') ? Number(query.get('s')) : undefined);
     if (query.has('yaw')) this.walker.look.yaw = Number(query.get('yaw'));
     this.cameras.use('walk');
+    if (query.has('eye')) {                                                    // ?eye=4395,22,-7&to=4425,0,-1: along the down track, to the left, above rail level
+      const place = (text) => {
+        const [s, off, up] = text.split(',').map(Number), p = this.line.main.at(s), l = Math.hypot(p.tx, p.tz);
+        return new Vector3(p.x + p.tz / l * off, p.y + up, p.z - p.tx / l * off);
+      };
+      this.cameras.fixed = { eye: place(query.get('eye')), to: place(query.get('to')), fov: Number(query.get('fov') ?? 50) };
+    }
     if (!no && !query.has('view')) return;
     const service = this.fleet.services.find((s) => s.run.no === no) ?? this.fleet.services.find((s) => s.run.stock === 'k20');
     if (service && query.has('u')) service.put(Number(query.get('u')), Number(query.get('v') ?? 80));
@@ -268,7 +279,8 @@ class App {
       if (near) car.saloon.thin(car.root.worldToLocal(eye.clone().sub(this.origin)).z, 1, d < 12);
     }
     this.rails.update(eye, this.still ? 40 : 3);
-    this.settled = this.ground.update(eye, this.still ? 40 : 1);
+    const built = this.scenery.update(eye);
+    this.settled = this.ground.update(eye, this.still ? 40 : 1) && built;
     this.sky.follow(cameras.shade.clone().sub(this.origin));
     this.sky.reach(cameras.reach);
     this.renderer.toneMappingExposure = EXPOSURE[room];

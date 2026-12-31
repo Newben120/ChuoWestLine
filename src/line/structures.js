@@ -4,6 +4,8 @@ import { left } from './track.js';
 import { sections, sweep } from './rails.js';
 import { mottle } from './textures.js';
 
+const without = (list, ranges) => list.flatMap((q) => ranges.reduce((left, [p, r]) => left.flatMap(([x, y]) => (r <= x || p >= y ? [[x, y]] : [[x, p], [r, y]].filter(([m, n]) => n - m > 4))), [q]));
+
 // Plain platforms and bridges: right in place, length and height, not yet in their details.
 
 const EDGE = 1.56;                       // from the middle of the track to the edge of a platform
@@ -44,8 +46,8 @@ function skin(rows, tile = 3) {
 }
 
 export class Structures {
-  /** @param {{tracks: Map<string, Track>, section: object}} line */
-  constructor({ tracks, section }) {
+  /** @param {{tracks: Map<string, Track>, section: object, built: Map<Track, number[][]>}} line built: ranges that have a set of their own */
+  constructor({ tracks, section, built }) {
     this.group = new Group();
     this.group.name = 'structures';
     this.tracks = tracks;
@@ -68,7 +70,7 @@ export class Structures {
     };
     this.platforms = [];
     for (const station of section.stations) for (const p of station.platforms) this.#platform(p);
-    for (const t of tracks.values()) for (const [a, b] of t.bridges) if (b - a > 4) this.#bridge(t, Math.max(a, 0), Math.min(b, t.length));
+    for (const t of tracks.values()) for (const [a, b] of without(t.bridges, built.get(t) ?? [])) if (b - a > 4) this.#bridge(t, Math.max(a, 0), Math.min(b, t.length));
   }
 
   /** Edges of a platform at a place along the down track: left and right one seen toward Nakatsugawa, on its top. @returns {number[][]} two points on the line */

@@ -11,7 +11,7 @@ cpSync('dist', out, { recursive: true });
 for (const name of readdirSync(out, { recursive: true })) {
   if (!/\.(glb|bin)$/.test(name)) continue;
   const path = join(out, name), bytes = readFileSync(path);
-  writeFileSync(`${path}.json`, `"${String(bytes.length).padStart(10, '0')}${bytes.toString('base64')}"`);
+  writeFileSync(`${path}.b.json`, `"${String(bytes.length).padStart(10, '0')}${bytes.toString('base64')}"`);
   unlinkSync(path);
 }
 const unpack = `<script>
@@ -21,7 +21,7 @@ const unpack = `<script>
   window.fetch = async (what, how) => {
     const url = what instanceof Request ? what.url : String(what);
     if (!/\\.(glb|bin)$/.test(url)) return plain(what, how);
-    const answer = await plain(url + '.json');
+    const answer = await plain(url + '.b.json');
     if (!answer.ok) return answer;
     const reader = answer.body.getReader();
     let bytes = null, head = '', to = 0, word = 0, n = 0;

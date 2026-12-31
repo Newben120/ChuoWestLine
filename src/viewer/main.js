@@ -364,7 +364,7 @@ class App {
     this.#noise(eye, room);
     this.#air(dt, eye, room);
     this.mark.update(dt);
-    this.memo.update(dt);
+    this.memo.update();
     this.panel.update();
     if (this.still && !(this.settled && ready)) return;                      // pictures for checks: only the finished one
     this.renderer.render(this.scene, this.camera);

@@ -117,7 +117,7 @@ export class Structures {
     const inner = tracksides.map((on) => (on ? 0.6 : 0.02));
     add(edges.map(([a, b]) => [mix(a, b, inner[0]), mix(a, b, -inner[1])]), 'asphalt', 4, false);
     for (const k of [0, 1]) {
-      const at = (e, d) => (k ? mix(e[0], e[1], -d) : mix(e[0], e[1], d));
+      const at = (e, d) => mix(e[k], e[1 - k], d);                        // metres from this edge inward
       const order = (r) => (k ? r.reverse() : r);
       const drop = (q) => low(q, -2.1);
       if (tracksides[k]) {

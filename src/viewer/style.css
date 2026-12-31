@@ -27,13 +27,17 @@ button[aria-pressed="true"] { background: var(--ink); color: #20262b; }
 #meters .big output { font-size: 32px; font-weight: 600; min-width: 2em; text-align: right; margin-right: 6px; }
 #meters #state { min-width: 7em; }
 #tools { display: flex; gap: 6px; }
+#credit { position: fixed; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); translate: 0 calc(264px + 8px); font-size: 11px; color: var(--ink); text-shadow: 0 1px 2px rgb(0 0 0 / .7); pointer-events: none; }
 .bare header, .bare #views, .bare #stops, .bare #meters, .bare #tools button:not(:last-child) { display: none; }
 .bare #desk { left: auto; padding: 0; background: none; }
+@media (max-width: 1080px) { #desk { grid-template-columns: minmax(0, 1fr); } #meters { justify-content: space-between; } #tools button { flex: 1; } }
 @media (max-width: 760px) {
-  #desk { grid-template-columns: 1fr; padding: 10px 12px; }
+  #desk { padding: 10px 12px; }
   #stops button { font-size: 12px; padding-inline: 0; }
-  #meters { gap: 12px; }
-  #meters .big output { font-size: 26px; }
+  #meters { gap: 8px; }
+  #meters p:last-child span { display: none; }
+  #meters p:not(.big) span:last-child:not(:first-child) { display: none; }
+  #meters .big output { font-size: 26px; min-width: 1.6em; }
   #meters output { font-size: 16px; min-width: 1.8em; }
   #meters #state { min-width: 0; }
   #tools button { flex: 1; padding: 0 6px; }
@@ -41,5 +45,13 @@ button[aria-pressed="true"] { background: var(--ink); color: #20262b; }
 }
 @media (max-height: 460px) {
   #stops { display: none; }
-  #desk { grid-template-columns: 1fr auto; padding: 6px 12px; }
+  #desk { grid-template-columns: 1fr auto; padding: 6px 12px; gap: 6px 12px; }
+  #meters { gap: 10px; }
+  #meters output { font-size: 16px; min-width: 1.8em; }
+  #meters .big output { font-size: 26px; min-width: 1.6em; }
+  #meters #state { min-width: 6em; }
+  #meters p:last-child span, #meters p:not(.big) span:last-child:not(:first-child) { display: none; }
+  #tools button { padding: 0 9px; font-size: 14px; }
+  #views button { min-height: 34px; font-size: 14px; }
+  #credit { translate: 0 calc(224px + 6px); }
 }

@@ -14,3 +14,5 @@ npm install
 npm run dev
 ```
 地図データから作り直す時は、Python の numpy、scipy、shapely、networkx、pillow、mapbox-vector-tile を入れて、`tools/fetch.py`、`tools/build_route.py`、`tools/build_terrain.py` の順に実行する。
+
+確認用のページを作る時は、`npm run build` のあと `node tools/pack_preview.mjs` で `build/preview` を作る。

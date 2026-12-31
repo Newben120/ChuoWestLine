@@ -133,7 +133,7 @@ export class Service {
         if (this.clock > 1 && consist.doors.closed(stop.side)) this.#to('checking');
         break;
       case 'checking':                                   // the conductor looks along the train
-        if (this.clock > PAUSE.close && !this.held) {
+        if (this.clock > PAUSE.close && !this.held) {                      // held: the signal is at stop (signals.js)
           this.#tell('buzzer');
           this.#to('buzzer');
         }

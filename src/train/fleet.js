@@ -169,8 +169,8 @@ export class Fleet {
    * @param {{line: Line, stocks: Map<string, import('./stock.js').Stock>, hero: Hero, displays: object, motion: object, plans: object[], light?: number}} options
    *   plans: see timetable.js; light: metres up to which a train is more than a painted box
    */
-  constructor({ line, stocks, hero, displays, motion, plans, light = 420 }) {
-    Object.assign(this, { line, stocks, hero, displays, motion, plans, light });
+  constructor({ line, stocks, hero, displays, motion, plans, signals = null, light = 420 }) {
+    Object.assign(this, { line, stocks, hero, displays, motion, plans, signals, light });
     this.group = new Group();
     this.group.name = 'fleet';
     hero.formation.cars.forEach((c) => this.group.add(c.root));
@@ -237,6 +237,8 @@ export class Fleet {
       if (!service.gone && !(plan.until !== undefined && now > plan.until)) this.services.push(service);
     }
     this.pending.sort((a, b) => a.at - b.at);
+    this.signals?.reset();
+    this.signals?.update(this.services, now);
     this.wait = 0;
   }
 
@@ -299,6 +301,7 @@ export class Fleet {
         this.heard('left', {}, s);
       }
     }
+    this.signals?.update(this.services, this.now);
     this.wait -= dt || 1;
     EYE.copy(eye);
     if (this.wait <= 0 || ride?.service !== this.ride?.service) {

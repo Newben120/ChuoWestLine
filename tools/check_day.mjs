@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { Line } from '../src/line/line.js';
 import { Consist } from '../src/train/consist.js';
 import { Service } from '../src/train/service.js';
+import { Signals } from '../src/train/signals.js';
 import { clock, plans, seconds } from '../src/train/timetable.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url)));
@@ -24,6 +25,8 @@ const start = (plan, consist) => {
   s.consist.setDoors = () => {};
   return s;
 };
+const signals = process.argv[5] === 'free' ? null : new Signals(line, json('data/signals.json').made.signals);
+const waits = new Map();
 const late = [], hits = new Map(), running = [];
 const approach = (plan) => {
   const s = new Service(line, new Consist(plan.units, stocks, motion), plan);
@@ -51,6 +54,9 @@ for (let now = t0; now < t1 + 1500 && (now < t1 || running.length); now += STEP)
     const next = over && s.plan.next && all.find((p) => p.run.no === s.plan.next);
     if (next) { const f = start(next, s.consist); f.stand(0, now); running.push(f); }
   }
+  signals?.update(running, now);
+  for (const s of running) if (s.held && s.phase === 'checking' || s.phase === 'running' && s.train.speed < 1 && s.train.going && s.train.u < s.signalWay?.on[s.given]?.u && s.train.u > s.signalWay.on[s.given].u - 60) { const k = `${s.run.no} ${s.signalWay.on[s.given].sig.id}`; waits.set(k, (waits.get(k) ?? 0) + STEP); }
+  if (process.env.TRACE && now % 10 === 0 && now < t0 + 60 * Number(process.env.TRACE)) console.log(clock(now, true), running.map((s) => `${s.run.no} ${s.dir > 0 ? '+' : '-'}${s.pathId.split('+').slice(1)} u${s.train.u.toFixed(0)} v${s.train.speed.toFixed(0)} ${s.phase.slice(0, 5)} stop${s.next?.u.toFixed(0)} sig ${s.signalWay?.on[s.given]?.sig.id}${s.held ? ' held' : ''}${s.waitsFor ? ` for ${s.waitsFor.run.no}` : ''}`).join(' | '));
   if (now % 2) continue;
   for (let i = 0; i < running.length; i++) for (let j = i + 1; j < running.length; j++) {
     const a = running[i], b = running[j];
@@ -73,3 +79,4 @@ late.sort((a, b) => b[0] - a[0]);
 const v = late.map((l) => l[0]).sort((a, b) => a - b);
 console.log(day, from, to, 'stops', v.length, 'late: median', v[v.length >> 1]?.toFixed(0), '95%', v[Math.floor(v.length * 0.95)]?.toFixed(0), 'worst', late.slice(0, 6).map((l) => `${l[1]} ${l[2]} ${l[0].toFixed(0)}`).join(', '), '| early', late.slice(-2).map((l) => `${l[1]} ${l[2]} ${l[0].toFixed(0)}`).join(', '));
 for (const [k, h] of hits) console.log('  overlap', k, JSON.stringify(h));
+console.log('  stood before a signal at stop (s):', [...waits].filter(([, t]) => t > 2).map(([k, t]) => `${k} ${t.toFixed(0)}`).join(', ') || 'none');

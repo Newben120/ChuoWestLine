@@ -1,6 +1,8 @@
 // Movement of a train and the driver (an NPC) who works its handles.
 // Everything runs in the direction of travel: u grows as the train goes. Speeds in km/h, accelerations in km/h/s.
 
+import { toward } from './signals.js';
+
 const KMH = 3.6;
 const GRADE = 1 / 31;                    // km/h/s per permille
 const STEP = 1 / 30;
@@ -127,12 +129,14 @@ export class Train {
     this.help = resistance(v) * 0.6 + slope * GRADE;                         // what slows the train besides the brake; the driver knows the line
     const plan = this.slowing[4] * mix(0.78, 0.86, this.skill) + this.help;
     const need = v * v / (2 * plan * KMH) + v / KMH * 1.1;                  // way to the stop, with the time the brake takes to bite
-    if (left < need) {
+    if (left < need && !(this.signal?.u < this.stop)) {
       this.braking = true;
       this.#hand(0, 4, 0);
       return;
     }
-    const top = Math.min(this.ceiling(this.u), this.ceiling(this.u + v / KMH * 1.2), this.cap);
+    const { signal } = this;                                                // set by signals.js: where to stop, and the speed past a signal at caution
+    const top = Math.min(this.ceiling(this.u), this.ceiling(this.u + v / KMH * 1.2), this.cap, signal ? Math.min(signal.top, toward(signal.u - this.u - v / KMH * 1.5)) : Infinity);
+    if (top < 1 && v < 1) { this.#hand(0, 3); return; }
     if (v > top + 0.8) {
       const n = v > top + 5 ? 4 : v > top + 2.5 ? 3 : 2;
       this.#hand(0, Math.max(this.brake, n));

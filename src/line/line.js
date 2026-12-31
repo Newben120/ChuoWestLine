@@ -11,6 +11,7 @@ export class Line {
     this.paths = new Map(Object.entries(section.paths).filter(([, v]) => Array.isArray(v)).map(([id, pieces]) => [id, new Path(this.tracks, pieces)]));
     this.main = this.tracks.get('down');
     this.built = this.#ranges(structures, (s) => [s.from, s.to]);
+    this.own = new Set(Object.values(structures.sets).map((s) => s.station).filter(Boolean));       // stations built as a set
     this.decks = this.#ranges(structures, (s) => s.openDeck);
   }
 

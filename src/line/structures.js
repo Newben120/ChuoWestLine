@@ -47,7 +47,7 @@ function skin(rows, tile = 3) {
 
 export class Structures {
   /** @param {{tracks: Map<string, Track>, section: object, built: Map<Track, number[][]>}} line built: ranges that have a set of their own */
-  constructor({ tracks, section, built }) {
+  constructor({ tracks, section, built, own }) {
     this.group = new Group();
     this.group.name = 'structures';
     this.tracks = tracks;
@@ -69,7 +69,7 @@ export class Structures {
       white: stone(0xe6e5df), roof: stone(0xb9bdbd, 0.6), post: new MeshStandardMaterial({ color: 0xa7adac, roughness: 0.55, metalness: 0.3 }),
     };
     this.platforms = [];
-    for (const station of section.stations) for (const p of station.platforms) this.#platform(p);
+    for (const station of section.stations) if (!own.has(station.name)) for (const p of station.platforms) this.#platform(p);
     for (const t of tracks.values()) for (const [a, b] of without(t.bridges, built.get(t) ?? [])) if (b - a > 4) this.#bridge(t, Math.max(a, 0), Math.min(b, t.length));
   }
 
@@ -87,8 +87,14 @@ export class Structures {
       return [e.x + lx * off, e.y + this.top, e.z + lz * off];
     };
     if (p.kind === 'island') return [beside(p.tracks[0], -1, EDGE), beside(p.tracks[1], 1, EDGE)];
-    if (p.side === 'R') return [beside(p.tracks[0], -1, EDGE), beside(p.tracks[0], -1, EDGE + p.width)];
-    return [beside(p.tracks[0], 1, EDGE + p.width), beside(p.tracks[0], 1, EDGE)];
+    let w = p.width;
+    if (p.widths) {                                                    // [[s, width], ...]
+      const i = Math.max(1, p.widths.findIndex(([at]) => at >= s) + 1 || p.widths.length) - 1;
+      const [a, b] = [p.widths[Math.max(i - 1, 0)], p.widths[i]];
+      w = a[1] + (b[1] - a[1]) * Math.min(Math.max((s - a[0]) / (b[0] - a[0] || 1), 0), 1);
+    }
+    if (p.side === 'R') return [beside(p.tracks[0], -1, EDGE), beside(p.tracks[0], -1, EDGE + w)];
+    return [beside(p.tracks[0], 1, EDGE + w), beside(p.tracks[0], 1, EDGE)];
   }
 
   #platform(p) {

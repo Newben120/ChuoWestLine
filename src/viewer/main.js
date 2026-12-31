@@ -3,6 +3,7 @@ import route from '../../data/route.json';
 import section from '../../data/section.json';
 import operation from '../../data/operation.json';
 import trackSpec from '../../data/track.json';
+import catenary from '../../data/catenary.json';
 import structures from '../../data/structures.json';
 import timetable from '../../data/timetable.json';
 import formationData from '../../vendor/k20/data/formation.json';
@@ -13,6 +14,7 @@ import { loadFormation, loadSaloon } from '../../vendor/k20/vehicle/index.js';
 import { Ground } from '../line/ground.js';
 import { Line } from '../line/line.js';
 import { Parts } from '../line/parts.js';
+import { Catenary } from '../line/catenary.js';
 import { Rails } from '../line/rails.js';
 import { Scenery } from '../line/scenery.js';
 import { Structures } from '../line/structures.js';
@@ -78,7 +80,7 @@ class App {
         onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
       }),
       Ground.load(`${BASE}world/`),
-      Parts.load(`${BASE}parts/`, ['track']),
+      Parts.load(`${BASE}parts/`, ['track', 'catenary']),
       Scenery.load(`${BASE}sets/`),
       Stock.load(`${BASE}trains/`, 'k20'),
       Stock.load(`${BASE}trains/`, 'a4'),
@@ -89,6 +91,7 @@ class App {
     this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks);
     this.scenery = scenery;
     this.structures = new Structures(this.line);
+    this.catenary = new Catenary(this.line, parts, catenary);
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
     this.hero = new Hero(formation);
     this.fleet = new Fleet({
@@ -96,7 +99,7 @@ class App {
       plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
     });
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
-    this.world.add(ground.group, this.rails.group, this.structures.group, scenery.group, this.fleet.group);
+    this.world.add(ground.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.fleet.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line);
     this.cameras = new Cameras(this, $('view'));
@@ -244,6 +247,7 @@ class App {
   #resize() {
     const { innerWidth: w, innerHeight: h } = window;
     this.renderer.setSize(w, h, false);
+    if (this.catenary) this.renderer.getDrawingBufferSize(this.catenary.wire.userData.size.value);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -279,7 +283,8 @@ class App {
       if (near) car.saloon.thin(car.root.worldToLocal(eye.clone().sub(this.origin)).z, 1, d < 12);
     }
     this.rails.update(eye, this.still ? 40 : 3);
-    const built = this.scenery.update(eye);
+    const strung = this.catenary.update(eye, this.still ? 60 : 1);
+    const built = this.scenery.update(eye) && strung;
     this.settled = this.ground.update(eye, this.still ? 40 : 1) && built;
     this.sky.follow(cameras.shade.clone().sub(this.origin));
     this.sky.reach(cameras.reach);

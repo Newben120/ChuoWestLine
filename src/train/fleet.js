@@ -2,6 +2,7 @@ import { Group, Vector3 } from 'three';
 import { DisplaySet } from '../../vendor/k20/vehicle/index.js';
 import { Consist } from './consist.js';
 import { Service } from './service.js';
+import { weld } from './weld.js';
 
 // All trains of the section at a time of day, and what they look like from where the visitor is: the nearest 211系 unit gets the
 // full model, others near by the light ones of stock.js, the rest painted boxes.
@@ -25,14 +26,31 @@ export class Hero {
     this.unit = null;
     formation.setPantograph(1);
     formation.setEmission({ ...DISPLAY, cabin: 0.05 });
+    formation.cars.forEach((c) => weld(c.root));
+    this.group = new Group();                                                // light models for the cars farther off
+    this.group.name = 'hero_far';
+    this.far = null;
+    this.full = [];
+    this.drop();
   }
 
-  wear(unit, service) {
+  /** @param {DisplaySet} signs for the light models */
+  wear(unit, service, signs) {
     const { formation } = this;
+    if (!this.far) {
+      this.far = formation.cars.map((c) => unit.stock.make(c.def.index - 1));
+      this.far.forEach((c) => this.group.add(c.root));
+      formation.cars.forEach((car, i) => {                                     // the shadow comes from the light model: one draw instead of dozens
+        car.root.traverse((o) => { o.castShadow = false; });
+        car.root.add(this.far[i].shade());
+      });
+    }
+    this.far.forEach((c) => { c.root.visible = false; if (c.signs.length) c.show(signs, SIDE_SIGN[c.index]); });
     this.unit = unit;
     this.service = service;
     unit.body = this;
-    formation.cars.forEach((car) => { car.root.visible = unit.cars.some((c) => c.index === car.def.index - 1); });
+    formation.cars.forEach((car) => { car.root.visible = false; });
+    this.full = [];
     const { type, to } = shown(service.run);
     formation.setServiceType(type, { animate: false });
     if (to) formation.setDestination(to, { animate: false });
@@ -46,12 +64,17 @@ export class Hero {
     const first = unit.cars[0] === cars[0], last = unit.cars.at(-1) === cars.at(-1), up = service.dir > 0;
     this.formation.setHeadlights({ front: first && up, rear: last && !up });
     this.formation.setTaillights({ front: first && !up, rear: last && up });
+    for (const c of unit.cars) {
+      const lead = c === (up ? cars[0] : cars.at(-1)), tail = c === (up ? cars.at(-1) : cars[0]);
+      this.far[c.index].lamps(lead, tail);
+    }
   }
 
   drop() {
     if (this.unit) this.unit.body = null;
     this.unit = null;
     this.formation.cars.forEach((c) => { c.root.visible = false; });
+    this.far?.forEach((c) => { c.root.visible = false; });
   }
 
   /** @param {number} index place in the unit's formation */
@@ -59,12 +82,23 @@ export class Hero {
     return this.formation.cars.find((c) => c.def.index === index + 1);
   }
 
-  update(dt) {
+  /** @param {Vector3} eye @param {number} reach metres to the middle of a car within which it is the full model */
+  update(dt, eye, reach) {
     const { unit, service, formation } = this;
     if (!unit) return;
     let moved = false;
     for (const c of unit.cars) {
-      const car = this.car(c.index);
+      const car = this.car(c.index), light = this.far[c.index];
+      const full = c.position.distanceTo(eye) < reach + (this.full[c.index] ? 2 : 0);
+      this.full[c.index] = full;
+      car.root.visible = full;
+      light.root.visible = !full;
+      if (!full) {
+        light.root.position.copy(c.position);
+        light.root.quaternion.copy(c.quaternion);
+        light.open(c.doors.widest('L'), c.doors.widest('R'));
+        continue;                                                              // the full model catches up when it is wanted again
+      }
       car.root.position.copy(c.position);
       car.root.quaternion.copy(c.quaternion);
       car.setBogieYaw(1, c.yaw[0]);
@@ -140,6 +174,7 @@ export class Fleet {
     this.group = new Group();
     this.group.name = 'fleet';
     hero.formation.cars.forEach((c) => this.group.add(c.root));
+    this.group.add(hero.group);
     for (const s of stocks.values()) this.group.add(s.far);
     this.services = [];
     this.free = [];
@@ -273,7 +308,7 @@ export class Fleet {
     this.ride = ride;
     for (const s of this.stocks.values()) s.clear();
     for (const s of this.services) for (const u of s.consist.units) {
-      if (u.body) u.body.update(dt);
+      if (u.body) u.body.update(dt, eye, ride ? 34 : 25);
       else if (u.seen) u.cars.forEach((c) => u.stock.putFar(c.index, c.matrix));
     }
     for (const set of this.signs.values()) set.update(dt);
@@ -302,7 +337,7 @@ export class Fleet {
       if (hero.unit !== star.u) {
         if (hero.unit) hero.drop();
         this.#undress(star.u);
-        hero.wear(star.u, star.s);
+        hero.wear(star.u, star.s, this.#signs(star.s.run));
       }
     } else if (hero.unit) hero.drop();
     for (const { s, u, d } of list) {

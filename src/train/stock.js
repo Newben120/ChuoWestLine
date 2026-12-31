@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader, Vector2,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Mesh, MeshDepthMaterial, MeshStandardMaterial, ShaderMaterial, SRGBColorSpace, TextureLoader, Vector2,
 } from 'three';
 import { MeshoptDecoder } from 'meshoptimizer';
 
@@ -167,6 +167,9 @@ export class Stock {
   }
 }
 
+const UNSEEN = new ShaderMaterial({ vertexShader: 'void main() { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); }', fragmentShader: 'void main() { discard; }', colorWrite: false, depthWrite: false });
+const SHADE = new MeshDepthMaterial({ side: DoubleSide });
+
 /** One car of a train that passes by. */
 export class LightCar {
   constructor(stock, index, shape) {
@@ -197,6 +200,15 @@ export class LightCar {
       this.root.add(m);
       return m;
     });
+  }
+
+  /** The shape of this car as a thrower of shadows only: nothing of it is seen. */
+  shade() {
+    const m = new Mesh(this.solid.geometry, UNSEEN);
+    m.customDepthMaterial = SHADE;
+    m.scale.copy(this.solid.scale);
+    m.castShadow = true;
+    return m;
   }
 
   /** @param {import('../../vendor/k20/vehicle/index.js').DisplaySet} displays @param {string} side kind of its side display */

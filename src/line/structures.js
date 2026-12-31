@@ -69,8 +69,29 @@ export class Structures {
       white: stone(0xe6e5df), roof: stone(0xb9bdbd, 0.6), post: new MeshStandardMaterial({ color: 0xa7adac, roughness: 0.55, metalness: 0.3 }),
     };
     this.platforms = [];
+    this.bridges = [];
     for (const station of section.stations) if (!own.has(station.name)) for (const p of station.platforms) this.#platform(p);
     for (const t of tracks.values()) for (const [a, b] of without(t.bridges, built.get(t) ?? [])) if (b - a > 4) this.#bridge(t, Math.max(a, 0), Math.min(b, t.length));
+    this.#gather();
+  }
+
+  /** Bridges of a square of 600 m become one mesh. */
+  #gather() {
+    const cells = new Map();
+    for (const m of this.bridges) {
+      const k = `${Math.floor(m.position.x / 600)},${Math.floor(m.position.z / 600)}`;
+      (cells.get(k) ?? cells.set(k, []).get(k)).push(m);
+    }
+    for (const list of cells.values()) {
+      const at = list[0].position.clone();
+      const g = mergeGeometries(list.map((m) => m.geometry.translate(m.position.x - at.x, m.position.y - at.y, m.position.z - at.z)));
+      this.group.add(mesh(g, this.materials.deck, at));
+    }
+  }
+
+  /** Platforms are not drawn where they are too small to be seen. */
+  update(eye) {
+    for (const p of this.platforms) p.node.visible = p.at.distanceTo(eye) < 1900;
   }
 
   /** Edges of a platform at a place along the down track: left and right one seen toward Nakatsugawa, on its top. @returns {number[][]} two points on the line */
@@ -177,7 +198,7 @@ export class Structures {
         const pier = new BoxGeometry(3.0, 12, 1.5).translate(0, -deep - 6, 0);
         parts.push(pier.applyMatrix4(new Matrix4().makeBasis(new Vector3(...c.l).setY(0).normalize(), new Vector3(0, 1, 0), new Vector3(...c.t).setY(0).normalize()).setPosition(c.x, c.y, c.z)));
       }
-      this.group.add(mesh(mergeGeometries(parts), this.materials.deck, origin));
+      this.bridges.push(mesh(mergeGeometries(parts), this.materials.deck, origin));
     }
   }
 

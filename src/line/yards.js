@@ -94,7 +94,7 @@ export class Yards {
         list.push(g);
       });
       const g = mergeGeometries(list);
-      if (leafy) this.#round(g, SIZE[node.name.replace(/_(near|far)$/, '')]);
+      if (leafy) this.#round(g, SIZE[node.name.replace(/_(near|far|box)$/, '')]);
       (leafy ? soft : hard).set(node.name, g);
     }
     // whole trees on two crossed cards
@@ -199,7 +199,7 @@ export class Yards {
       const c = Math.cos(a), s = Math.sin(a), y0 = this.#h(x + c * 1.2, z + s * 1.2), y1 = this.#h(x - c * 1.2, z - s * 1.2), y = (y0 + y1) / 2, p = (y0 - y1) / 2.4, l = Math.hypot(1, p);
       M.set(c / l, -c * p / l, -s, x, p / l, 1 / l, 0, y + 0.02, s / l, -s * p / l, c, z, 0, 0, 0, 1);
       const name = CARS[kind];
-      list.push({ x, y: y + 0.8, z, name, i: this.hard.add(`${name}_far`, M, PAINTS[tint]), level: 'far', pool: this.hard });
+      list.push({ x, y: y + 0.8, z, name, box: true, i: this.hard.add(`${name}_box`, M, PAINTS[tint]), level: 'box', pool: this.hard });
     }
     this.group.add(node);
     node.updateMatrixWorld(true);
@@ -364,7 +364,7 @@ export class Yards {
       if (d > mid + 60) break;
       for (const all of [q.trees, q.things?.list]) for (const t of all ?? []) {
         const e = Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z);
-        const level = t.pool === this.hard ? (e < near * 1.25 ? 'near' : 'far') : e < near ? 'near' : e < mid ? 'far' : 'card';
+        const level = t.pool === this.hard ? (e < near ? 'near' : e < mid * 0.7 || !t.box ? 'far' : 'box') : e < near ? 'near' : e < mid ? 'far' : 'card';
         if (level === t.level || t.i < 0) continue;
         t.level = level;
         t.pool.swap(t.i, `${t.name}_${level}`);

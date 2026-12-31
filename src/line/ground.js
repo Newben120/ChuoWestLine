@@ -1,10 +1,12 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { layers, mottle, pixels } from './textures.js';
 
 // Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera. Three small pictures of each
 // square say what covers it (tools/build_ground.py); asphalt, soil, grass and crops are drawn from public/world/soils.webp.
 
 const PICTURE = 1700;                    // squares closer than this wear their picture
+const FULL = 900;                        // farther off the ground is drawn with few points
 const SEA = -50;
 export class Ground {
   constructor(base, manifest, bytes, soils) {
@@ -209,6 +211,89 @@ export class Ground {
     return s.data[k] / 255;
   }
 
+  /** For the distance: the ground on a lattice of 40 m whose points all squares share, so that no cracks open between them. */
+  #coarse(c) {
+    const { chunk, margin } = this.manifest, S = 40;
+    if (!this.lattice) {
+      this.lattice = new Map();
+      for (const q of this.chunks) {
+        const p = q.mesh.geometry.attributes.position.array, ox = q.c[0] * chunk, oz = q.c[1] * chunk;
+        for (let i = 0; i < p.length; i += 3) {
+          const x = p[i] + ox, z = p[i + 2] + oz, a = Math.round(x / S), b = Math.round(z / S), d = (x - a * S) ** 2 + (z - b * S) ** 2, k = a * 100003 + b, e = this.lattice.get(k);
+          if (!e || d < e[0]) this.lattice.set(k, [d, x, p[i + 1], z]);
+        }
+      }
+    }
+    const { geometry } = c.mesh, p = geometry.attributes.position.array, index = geometry.index.array, ox = c.c[0] * chunk, oz = c.c[1] * chunk;
+    const position = [], uv = [], number = new Map(), out = [], groups = [];
+    const key = (i) => Math.round((p[i * 3] + ox) / S) * 100003 + Math.round((p[i * 3 + 2] + oz) / S);
+    for (const g of geometry.groups) {
+      const from = out.length, seen = new Set();
+      for (let i = g.start; i < g.start + g.count; i += 3) {
+        const k = [key(index[i]), key(index[i + 1]), key(index[i + 2])];
+        if (k[0] === k[1] || k[1] === k[2] || k[0] === k[2]) continue;
+        const name = [...k].sort((x, y) => x - y).join();
+        if (seen.has(name)) continue;
+        seen.add(name);
+        for (const q of k) {
+          if (!number.has(q)) {
+            const [, x, y, z] = this.lattice.get(q);
+            number.set(q, position.length / 3);
+            position.push(x - ox, y, z - oz);
+            uv.push((x - ox + margin) / (chunk + 2 * margin), (z - oz + margin) / (chunk + 2 * margin));
+          }
+          out.push(number.get(q));
+        }
+      }
+      if (out.length > from) groups.push([from, out.length - from, g.materialIndex]);
+    }
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
+    g.setIndex(out);
+    g.computeVertexNormals();
+    groups.forEach((q) => g.addGroup(...q));
+    const mesh = new Mesh(g, c.mesh.material);
+    mesh.receiveShadow = false;
+    c.node.add(mesh);
+    return mesh;
+  }
+
+  /** Squares that wear no picture because they are far away, five by five in one mesh. @returns {Set<object>} those that are drawn this way */
+  #join(eye) {
+    if (!this.blocks) {
+      this.blocks = new Map();
+      for (const c of this.chunks) {
+        const k = `${Math.floor(c.c[0] / 5)},${Math.floor(c.c[1] / 5)}`;
+        (this.blocks.get(k) ?? this.blocks.set(k, { list: [], mesh: null }).get(k)).list.push(c);
+      }
+    }
+    const out = new Set();
+    for (const b of this.blocks.values()) {
+      const far = b.list.every((c) => !c.picture && Math.hypot(c.centre.x - eye.x, c.centre.z - eye.z) > PICTURE);
+      if (far && !b.mesh) {
+        const { chunk } = this.manifest, [o] = b.list, parts = [[], []];
+        for (const c of b.list) {
+          c.coarse ??= this.#coarse(c);
+          for (const g of c.coarse.geometry.groups) {
+            const own = c.coarse.geometry.clone();
+            own.setIndex(Array.from(c.coarse.geometry.index.array.slice(g.start, g.start + g.count)));
+            own.clearGroups();
+            parts[g.materialIndex].push(own.translate((c.c[0] - o.c[0]) * chunk, 0, (c.c[1] - o.c[1]) * chunk));
+          }
+        }
+        b.mesh = new Group();
+        b.mesh.position.set(o.c[0] * chunk, 0, o.c[1] * chunk);
+        parts.forEach((list, i) => { if (list.length) b.mesh.add(new Mesh(mergeGeometries(list), i ? this.water : this.plain)); });
+        this.group.add(b.mesh);
+        b.mesh.updateMatrixWorld(true);
+      }
+      if (b.mesh) b.mesh.visible = far;
+      if (far) b.list.forEach((c) => out.add(c));
+    }
+    return out;
+  }
+
   /** Height of the ground at a place, null outside the squares. */
   height(x, z) {
     const { chunk } = this.manifest;
@@ -245,7 +330,14 @@ export class Ground {
   update(eye) {
     let complete = this.busy === 0;
     const list = this.chunks.map((c) => [Math.hypot(c.centre.x - eye.x, c.centre.z - eye.z), c]).sort((a, b) => a[0] - b[0]);
+    const joined = this.#join(eye);
     for (const [d, c] of list) {
+      const far = d > FULL;
+      c.node.visible = !joined.has(c);
+      if (joined.has(c)) continue;
+      if (far) c.coarse ??= this.#coarse(c);
+      c.mesh.visible = !far;
+      if (c.coarse) { c.coarse.visible = far; c.coarse.material = c.mesh.material; }
       if (d < PICTURE && !c.picture) {
         complete = false;
         if (this.busy < 6) this.#dress(c);

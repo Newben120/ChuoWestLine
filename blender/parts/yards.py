@@ -142,6 +142,23 @@ def fittings(p, c):
     p.box((-l + 0.02, 0.33, 0), (0.08, 0.15, w * 1.7), 'appliance_dark', bevel=0.02)
 
 
+def plain_car(name, c):
+    """From a hundred metres: body, cabin with a dark band of glass, four dark wheels."""
+    p = Part(name)
+    l, w = c['l'] / 2, c['w'] / 2
+    a, b = c['roof']
+    ring = lambda x0, x1, z, y: [(x0, y, -z), (x1, y, -z), (x1, y, z), (x0, y, z)]
+    front, back = c['screen'] + 0.06, c['tail'] + 0.02
+    top = c.get('boot', c['belt'])
+    p.loft([[(-l, 0.24, -w), (l, 0.24, -w), (l, 0.24, w), (-l, 0.24, w)], [(-l, top - 0.1, -w), (l, c['nose'] - 0.12, -w), (l, c['nose'] - 0.12, w), (-l, top - 0.1, w)],
+            [(back - 0.1, top, -w + 0.06), (front + 0.1, c['belt'], -w + 0.06), (front + 0.1, c['belt'], w - 0.06), (back - 0.1, top, w - 0.06)]], 'paint_tint')
+    p.loft([ring(back, front, w - 0.09, c['belt'] - 0.02), ring(b - 0.05, a + 0.05, w - 0.19, c['h'] - 0.14)], 'car_glass')
+    p.loft([ring(b - 0.05, a + 0.05, w - 0.19, c['h'] - 0.14), ring(b + 0.05, a - 0.08, w - 0.26, c['h'])], 'paint_tint')
+    for x in (c['base'] / 2 + 0.06, -c['base'] / 2 + 0.06):
+        p.box((x, c['wheel'], 0), (c['wheel'] * 1.7, c['wheel'] * 1.9, 2 * w + 0.01), 'tyre')
+    return p
+
+
 def car(name, c, near):
     p = Part(name)
     body(p, c, near)
@@ -165,7 +182,11 @@ def light_truck(name, near):
     side = [(0.36, 0.28), (1.55, 0.28), (1.68, 0.36), (1.69, 0.62), (1.62, 1.04), (0.36, 1.04)]
     p.loft([[(x, y, z) for x, y in side] for z in (-w + 0.02, w - 0.02)], 'paint_tint')
     cabin(p, c, near)
-    wheels(p, {**c}, near)
+    if name.endswith('_box'):
+        for x in (c['base'] / 2 + 0.06, -c['base'] / 2 + 0.06):
+            p.box((x, c['wheel'], 0), (0.46, 0.51, c['w'] + 0.01), 'tyre')
+    else:
+        wheels(p, {**c}, near)
     p.box((-0.68, 0.62, 0), (2.0, 0.07, 1.42), 'paint_tint', shade=0.8)
     p.box((-0.68, 0.45, 0), (2.0, 0.22, 0.7), 'appliance_dark')
     for s in (1, -1):
@@ -285,5 +306,6 @@ def build():
         out += [pole('pole' + e, near), pole('poletrans' + e, near, transformer=True), pole('polelamp' + e, near, lamp=True)]
         out += [car(k + e, c, near) for k, c in CARS.items()] + [light_truck('truck' + e, near)]
         out += [tree(k + e, t, near, 3 + i) for i, (k, t) in enumerate(TREES.items())]
+    out += [plain_car(k + '_box', c) for k, c in CARS.items()] + [light_truck('truck_box', False)]
     out += [weeds('grass', 'grass', 0.8, 0.55, 3, 1), weeds('herb', 'herb', 0.9, 1.15, 3, 2), weeds('reed', 'reed', 1.3, 1.6, 3, 3), weeds('creeper', 'creeper', 1.1, 0.5, 3, 4)]
     return [p.finish() for p in out]

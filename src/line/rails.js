@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
+import { BatchedMesh, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { left } from './track.js';
 import { random } from './textures.js';
@@ -9,6 +9,7 @@ import { gaps, plan, Turnouts, without } from './turnouts.js';
 
 const PIECE = 200;                       // metres of track built at a time
 const CELL = 500;                        // tracks of a square this wide are drawn together
+const PLAIN = 420;                       // beyond this from the edge of a square its tracks are drawn with far fewer points
 const SIGHT = 3400;                      // farther away a track is thinner than a pixel
 const NEAR = 100;
 const REACH = 260;                       // sleepers are shown up to here
@@ -78,15 +79,15 @@ function stand(c, skew = 0) {
 }
 
 /** Shows instances only on one side of a distance from the eye, so that a coarse and a fine set complete each other. */
-function sieve(material, distance, inside) {
+function sieve(material, distance, inside, matrix = 'instanceMatrix') {
   const m = material.clone();
   m.onBeforeCompile = (shader) => {
     shader.uniforms.sieve = { value: distance };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float sieve;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition) ${inside ? '>=' : '<'} sieve) transformed *= 0.0;`);
+        if (distance((modelMatrix * ${matrix} * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition) ${inside ? '>=' : '<'} sieve) transformed *= 0.0;`);
   };
-  m.customProgramCacheKey = () => `sieve${inside}`;
+  m.customProgramCacheKey = () => `sieve${inside}${matrix}`;
   return m;
 }
 
@@ -148,20 +149,25 @@ export class Rails {
       coarse: sieve(parts.coat, reach.fine, false),
     };
     this.sleepers = { main: parts.merged('sleeper_pc_far'), side: parts.merged('sleeper_wood_far') };
-    const fine = sieve(parts.coat, reach.fine, true), loose = sieve(parts.coat, reach.stones, true);
-    this.pools = [
-      { kind: 'main', of: 1, mesh: new InstancedMesh(parts.merged('sleeper_pc'), fine, 900) },
-      { kind: 'side', of: 2, mesh: new InstancedMesh(parts.merged('sleeper_wood_a'), fine, 500) },
-      { kind: 'side', of: 2, mesh: new InstancedMesh(parts.merged('sleeper_wood_b'), fine, 500) },
-      { of: 2, mesh: new InstancedMesh(parts.merged('stones_a'), loose, 500) },
-      { of: 2, mesh: new InstancedMesh(parts.merged('stones_b'), loose, 500) },
-    ];
-    for (const { mesh } of this.pools) {
-      mesh.count = 0;
-      mesh.frustumCulled = false;
-      mesh.receiveShadow = true;
+    const pool = (names, distance, room) => {                                // only what stands before the eye is drawn, all in one call
+      const all = names.map((n) => parts.merged(n)), count = (f) => all.reduce((s, g) => s + f(g), 0);
+      const mesh = new BatchedMesh(room, count((g) => g.attributes.position.count), count((g) => g.index?.count ?? 0), sieve(parts.coat, distance, true, 'batchingMatrix'));
+      Object.assign(mesh, { sortObjects: false, frustumCulled: false, receiveShadow: true });
       this.group.add(mesh);
-    }
+      const p = { mesh, id: Object.fromEntries(all.map((g, i) => [names[i], mesh.addGeometry(g)])), used: 0, room: 0, limit: room };
+      p.put = (name, matrix, tint) => {
+        if (p.used >= p.limit) return;
+        if (p.used === p.room) { mesh.addInstance(p.id[name]); p.room += 1; }
+        mesh.setGeometryIdAt(p.used, p.id[name]);
+        mesh.setMatrixAt(p.used, matrix);
+        mesh.setColorAt(p.used, tint);
+        mesh.setVisibleAt(p.used, true);
+        p.used += 1;
+      };
+      return p;
+    };
+    this.fine = pool(['sleeper_pc', 'sleeper_wood_a', 'sleeper_wood_b'], reach.fine, 1600);
+    this.loose = pool(['stones_a', 'stones_b'], reach.stones, 500);
     const turnouts = plan(new Map(tracks.map((t) => [t.id, t])));
     this.gaps = gaps(turnouts);
     for (const [t, ranges] of decks) {
@@ -189,22 +195,32 @@ export class Rails {
       cell.parts.rust.push(g.rust);
     }
     for (const c of this.cells.values()) {
-      c.node = new Group();
-      c.node.position.copy(c.origin);
-      for (const [name, parts] of Object.entries(c.parts)) {
-        const mesh = new Mesh(mergeGeometries(parts), this.materials[name]);
-        parts.forEach((g) => g.dispose());
-        mesh.receiveShadow = true;
-        c.node.add(mesh);
-      }
+      const join = (all) => {
+        const node = new Group();
+        node.position.copy(c.origin);
+        for (const [name, parts] of Object.entries(all)) {
+          if (!parts.length) continue;
+          const mesh = new Mesh(mergeGeometries(parts), this.materials[name]);
+          parts.forEach((g) => g.dispose());
+          mesh.receiveShadow = true;
+          mesh.geometry.computeBoundingSphere();
+          node.add(mesh);
+        }
+        this.group.add(node);
+        return node;
+      };
+      c.node = join(c.parts);
+      c.thin = join(c.thin);
+      const { center, radius } = c.node.children[0].geometry.boundingSphere;
+      c.middle = center.clone().add(c.origin);
+      c.radius = radius;
       delete c.parts;
-      this.group.add(c.node);
     }
   }
 
   #cell(m) {
     const key = `${Math.floor(m.x / CELL)}_${Math.floor(m.z / CELL)}`;
-    if (!this.cells.has(key)) this.cells.set(key, { origin: new Vector3(m.x, m.y, m.z), parts: { ballast: [], head: [], rust: [] } });
+    if (!this.cells.has(key)) this.cells.set(key, { origin: new Vector3(m.x, m.y, m.z), parts: { ballast: [], head: [], rust: [] }, thin: { ballast: [], head: [] } });
     return this.cells.get(key);
   }
 
@@ -214,7 +230,8 @@ export class Rails {
   }
 
   #far(t, a, b) {
-    const { origin, parts } = this.#cell(t.at((a + b) / 2));
+    const { origin, parts, thin } = this.#cell(t.at((a + b) / 2));
+    const some = (list) => list.filter((_, i) => i % 5 === 0 || i === list.length - 1), half_ = (list) => list.filter((_, i) => i % 2 === 0);
     const step = t.kind === 'main' ? 4 : 5;
     const add = (geometry, name) => parts[name].push(geometry);
     const old = t.kind === 'main' ? 1 : 0.86;
@@ -241,20 +258,20 @@ export class Rails {
         };
         return [...half(0).slice().reverse(), ...half(1).slice(1).map(([x, y]) => [-x, y])];
       });
-      add(sweep(secs, wide, {
-        sharp: false, tile: TILE, rows,
-        paint: (k, d) => {
-          const v = DUST[Math.min(k, 9)] * old * (0.94 + 0.06 * Math.sin(d * 0.11 + k)) * 1.12;
-          const rusty = k > 1 && k < 7;
-          return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
-        },
-      }), 'ballast');
+      const paint = (k, d) => {
+        const v = DUST[Math.min(k, 9)] * old * (0.94 + 0.06 * Math.sin(d * 0.11 + k)) * 1.12;
+        const rusty = k > 1 && k < 7;
+        return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
+      };
+      add(sweep(secs, wide, { sharp: false, tile: TILE, rows, paint }), 'ballast');
+      thin.ballast.push(sweep(some(secs), half_(wide), { sharp: false, tile: TILE, rows: some(rows).map(half_), paint: (k, d) => paint(k * 2, d) }));
     }
     const { x } = this.kinds[t.kind];
     const { half: h, flat, thick } = HEAD;
     for (const k of [1, -1]) for (const [from, to] of this.#runs(t, k, a, b)) {
       const secs = sections(t, from, to, step, origin);
       add(sweep(secs, shift([[flat, 0], [-flat, 0]], k * x)), 'head');
+      thin.head.push(sweep(some(secs), shift([[flat, 0], [-flat, 0]], k * x)));
       add(sweep(secs, shift([[-flat, 0], [-h, -0.006], [-h, -thick]], k * x)), 'rust');
       add(sweep(secs, shift([[h, -thick], [h, -0.006], [flat, 0]], k * x)), 'rust');
     }
@@ -312,7 +329,8 @@ export class Rails {
     const zero = new Vector3(Math.round(eye.x), Math.round(eye.y), Math.round(eye.z));
     const m = new Matrix4();
     const far = this.reach.fine + 5, some = this.reach.stones + 5;
-    this.pools.forEach((p) => { p.mesh.count = 0; p.mesh.position.copy(zero); });
+    const pools = [this.fine, this.loose];
+    for (const p of pools) { p.used = 0; p.mesh.position.copy(zero); }
     let k = 0;
     for (const piece of this.near) {
       if (Math.hypot(piece.at.x - eye.x, piece.at.z - eye.z) > NEAR + far) continue;
@@ -322,28 +340,21 @@ export class Rails {
         const d = Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z);
         if (d > far) continue;
         m.copy(matrix).setPosition(e[12] - zero.x, e[13] - zero.y, e[14] - zero.z);
-        const own = this.pools.filter((p) => p.kind === kind);
-        const put = (p, color) => {
-          if (p.mesh.count >= p.mesh.instanceMatrix.count) return;
-          p.mesh.setMatrixAt(p.mesh.count, m);
-          p.mesh.setColorAt(p.mesh.count, color);
-          p.mesh.count += 1;
-        };
-        put(own[k % own.length], tint);
-        if (d < some) put(this.pools[3 + (k % 2)], tint);
+        this.fine.put(kind === 'main' ? 'sleeper_pc' : k % 2 ? 'sleeper_wood_a' : 'sleeper_wood_b', m, tint);
+        if (d < some) this.loose.put(k % 2 ? 'stones_a' : 'stones_b', m, tint);
       }
     }
-    for (const { mesh } of this.pools) {
-      mesh.visible = mesh.count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    }
+    for (const p of pools) for (let i = p.used; i < p.room; i++) p.mesh.setVisibleAt(i, false);
   }
 
   /** Show sleepers round the camera; a few pieces are built per call. @param {Vector3} eye in the frame of the line */
   update(eye, budget = 3) {
     this.#fine(eye);
-    for (const c of this.cells.values()) c.node.visible = Math.hypot(c.origin.x - eye.x, c.origin.z - eye.z) < SIGHT;
+    for (const c of this.cells.values()) {
+      const d = Math.hypot(c.middle.x - eye.x, c.middle.z - eye.z) - c.radius;
+      c.node.visible = d < PLAIN;
+      c.thin.visible = d >= PLAIN && d < SIGHT;
+    }
     for (const p of this.near) {
       const d = Math.hypot(p.at.x - eye.x, p.at.z - eye.z);
       const on = d < REACH && Math.abs(eye.y - p.at.y) < 140;

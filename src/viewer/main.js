@@ -51,6 +51,29 @@ function shadowsOfLargeParts(root, least = 1.2) {
   });
 }
 
+/** Lowers the number of pixels while the pictures come too slowly and raises it again when there is time to spare. */
+class Pace {
+  constructor(renderer, most) {
+    Object.assign(this, { renderer, steps: [1, 0.85, 0.72, 0.6].map((k) => Math.max(1, most * k)), at: 0, sum: 0, n: 0, calm: 0, tries: 0 });
+  }
+
+  /** @param {number} ms since the last picture @returns {boolean} the size has changed */
+  tick(ms) {
+    if (ms > 250) return false;                                              // the page was asleep or something was loaded
+    this.sum += ms;
+    this.n += 1;
+    if (this.sum < 1500) return false;
+    const mean = this.sum / this.n;
+    this.sum = this.n = 0;
+    this.calm = mean < 17.6 ? this.calm + 1 : 0;
+    const old = this.at;
+    if (mean > 21 && this.at < this.steps.length - 1) { this.at += 1; this.calm = 0; } else if (this.calm > 8 && this.at > 0 && this.tries < 3) { this.at -= 1; this.tries += 1; this.calm = 0; }
+    if (old === this.at || this.steps[old] === this.steps[this.at]) return false;
+    this.renderer.setPixelRatio(this.steps[this.at]);
+    return true;
+  }
+}
+
 class App {
   constructor() {
     this.coarse = matchMedia('(pointer: coarse)').matches;
@@ -58,7 +81,9 @@ class App {
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, Number(query.get('pixels')) || 2));
+    const pixels = Math.min(devicePixelRatio, Number(query.get('pixels')) || 2);
+    this.renderer.setPixelRatio(pixels);
+    this.rate = query.has('pixels') || query.has('still') ? null : new Pace(this.renderer, pixels);
     this.scene = new Scene();
     this.world = new Group();                    // everything on the line; moved so that the camera stays near the middle of the numbers
     this.scene.add(this.world);
@@ -258,6 +283,7 @@ class App {
   }
 
   frame(time) {
+    if (this.last && this.rate?.tick(time - this.last)) this.#resize();
     const dt = Math.min((time - (this.last ?? time)) / 1000, 0.1);
     this.last = time;
     const { cameras, hero } = this;
@@ -280,7 +306,7 @@ class App {
     for (const c of hero.unit?.cars ?? []) {
       const car = hero.car(c.index);
       const d = distance(c.position, eye);
-      const near = d < (room === 'out' ? 24 : 34);
+      const near = d < (room === 'out' ? 17 : 34);
       if (near) this.saloon(car);
       if (near && !car.saloon) ready = false;
       if (!car.saloon) continue;
@@ -288,6 +314,7 @@ class App {
       if (near) car.saloon.thin(car.root.worldToLocal(eye.clone().sub(this.origin)).z, 1, d < 12);
     }
     this.rails.update(eye, this.still ? 40 : 3);
+    this.structures.update(eye);
     const strung = this.catenary.update(eye, this.still ? 60 : 1);
     const built = this.scenery.update(eye) && strung;
     const housed = this.town.update(eye, this.still ? 60 : 1) & this.yards.update(eye, this.still ? 60 : 1);

@@ -18,7 +18,7 @@ const THICK = { mains: 0.008, phone: 0.014 };
 const M = new Matrix4(), WHITE = new Color(1, 1, 1);
 
 /** Many copies of a few parts in one draw call. */
-class Pool {
+export class Pool {
   constructor(parts, material, room) {
     const count = (f) => [...parts.values()].reduce((s, g) => s + f(g), 0);
     this.mesh = new BatchedMesh(room, count((g) => g.attributes.position.count), count((g) => g.index.count), material);

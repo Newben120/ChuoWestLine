@@ -133,8 +133,8 @@ def walls(st, w):
                     for hh in (0.35, 2.1):
                         if hh < h - 0.6:
                             u = s + 2.5 * j
-                            a, b = (u, u + 0.09) if side < 0 else (u + 0.09, u)
-                            st.part(0, u).loft([[face(b, hh), face(a, hh)], [face(b, hh + 0.09), face(a, hh + 0.09)]], 'paint_black', shade=1.6, closed=False)
+                            a, b = (u, u + 0.07) if side < 0 else (u + 0.07, u)
+                            st.part(0, u).loft([[face(b, hh), face(a, hh)], [face(b, hh + 0.065), face(a, hh + 0.065)]], 'paint_black', shade=2.4, closed=False)
             s += 10.0
             k += 1
 
@@ -176,6 +176,11 @@ def build():
         overbridge(st, s, q.pop('wide'), q.pop('angle'), left=left, right=right, land=land, ends=(right - 3.6, left + 3.6), **q)
     tufts(st, 0, START, END, lambda s: (w.toe(s, 1) - 0.8, -0.72), each=0.7, high=0.8, seed=3)
     tufts(st, 0, START, END, lambda s: (w.toe(s, -1) + 0.75, -0.72), each=1.3, high=0.6, seed=4)
+    # between the tracks: old ballast and the lids of a cable duct
+    for level in (0, 1, 2):
+        st.sweep(level, START - 4, 1096, lambda s: [(-1.9, -0.5), (w.up(s) + 1.9, -0.5)], 'ballast_old', shade=lambda v: 0.85 + 0.3 * math.sin(v.x * 3.1) * math.sin(v.z * 2.3), closed=False, step=3)
+    for level in (0, 1):
+        st.sweep(level, START - 4, 1096, lambda s: [(w.up(s) / 2 + 0.2, -0.48), (w.up(s) / 2 + 0.2, -0.36), (w.up(s) / 2 - 0.2, -0.36), (w.up(s) / 2 - 0.2, -0.48)], 'concrete', shade=0.8, closed=False, step=3)
     west(st, land, w)
     report(st)
     check(st, land, w)

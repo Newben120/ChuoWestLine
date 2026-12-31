@@ -55,10 +55,30 @@ MATS = {
     'grass': ((0.085, 0.125, 0.032), 0.0, 0.95),            # banks and strips beside the line
     'weed': ((0.13, 0.20, 0.045), 0.0, 0.9),
     'soil': ((0.17, 0.14, 0.10), 0.0, 0.95),
+    'ballast_old': ((0.19, 0.125, 0.090), 0.0, 0.96),
     'wall_old': ((0.125, 0.115, 0.098), 0.0, 0.93),         # blackened retaining walls of the cutting
     'paving_red': ((0.24, 0.125, 0.095), 0.0, 0.9),
     'paving_beige': ((0.44, 0.38, 0.30), 0.0, 0.9),
     'paving_green': ((0.17, 0.33, 0.25), 0.0, 0.88),
+    'lens_dark': ((0.035, 0.037, 0.040), 0.0, 0.22),         # lamps of signals that are not lit
+    'sign_yellow': ((0.80, 0.42, 0.012), 0.0, 0.45),        # stopping marks, speed on curves
+    'slate_wall': ((0.40, 0.365, 0.285), 0.0, 0.85),        # weathered corrugated walls of the depot
+    'roof_white': ((0.74, 0.75, 0.74), 0.0, 0.6),
+    'office_blue': ((0.60, 0.67, 0.70), 0.0, 0.85),
+    'fascia_grey': ((0.30, 0.335, 0.355), 0.0, 0.7),
+    'floor_green': ((0.055, 0.19, 0.12), 0.0, 0.6),
+    'room_dark': ((0.030, 0.034, 0.036), 0.0, 0.6),
+    'tile_grey': ((0.105, 0.11, 0.115), 0.0, 0.8),
+    'roof_blue': ((0.23, 0.42, 0.50), 0.1, 0.6),
+    'roof_mint': ((0.46, 0.60, 0.54), 0.1, 0.6),
+    'roof_lime': ((0.36, 0.38, 0.09), 0.0, 0.8),
+    'leaf': ((0.040, 0.092, 0.018), 0.0, 0.85),
+    'steel_beige': ((0.62, 0.575, 0.48), 0.1, 0.55),        # canopy of Kasugai
+    'steel_pale': ((0.50, 0.505, 0.49), 0.1, 0.55),         # canopies of Jinryo and Kozoji
+    'panel_white': ((0.68, 0.70, 0.71), 0.1, 0.5),          # metal panels of the stations over the tracks
+    'panel_grey': ((0.42, 0.445, 0.46), 0.1, 0.5),
+    'steel_brown': ((0.030, 0.021, 0.018), 0.1, 0.5),       # frames of name boards and timetables
+    'membrane': ((0.80, 0.81, 0.79), 0.0, 0.8),
     'glass': ((0.10, 0.13, 0.14), 0.0, 0.05),
     'glow_white': ((1.0, 0.98, 0.93), 0.0, 0.5),
     'glow_green': ((0.05, 1.0, 0.45), 0.0, 0.5),

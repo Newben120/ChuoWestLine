@@ -234,6 +234,72 @@ def overbridge(st, s, wide, angle=0.0, left=4.7, right=-8.6, bottom=5.6, deep=0.
                 p.loft([[m, n] for m, n in zip(*order)], 'concrete', shade=0.75, closed=False)
 
 
+# ---- viaducts ---------------------------------------------------------------------------------------------------------
+
+def swept(st, levels, a, b, outline, mat, step=4.0, shade=1.0, way=None, s=None):
+    """Like Set.sweep for open outlines, with shade(s, i): i counts the corners of the outline (a list, or a function of s).
+    way: a Way to follow instead of the down track, all of it in the cell of s."""
+    make = outline if callable(outline) else lambda _: outline
+    for level in (levels if isinstance(levels, (tuple, list)) else (levels,)):
+        pace = step * (1, 1, 3)[level]
+        cuts = [a, b] if way else sorted({a, b, *(c for c in st._borders('down') if a + 0.5 < c < b - 0.5)})
+        for u, v in zip(cuts, cuts[1:]):
+            n = max(1, round((v - u) / pace))
+            at = [u + (v - u) * i / n for i in range(n + 1)]
+            rows = [make(x) for x in at]
+            k = [shade(x, i) if callable(shade) else shade for x, r in zip(at, rows) for i in range(len(r))]
+            k = iter(k)
+            point = way.at if way else st.point
+            st.part(level, s if s is not None else (u + v) / 2).loft([[point(x, o, h) for o, h in r] for x, r in zip(at, rows)], mat, lambda _: next(k), closed=False)
+
+
+def rain(seed=0, dark=0.52):
+    """Concrete under the rain: a dark edge on top and streaks below it. For swept(): corner 0.. of a wall from top to bottom."""
+    def at(s, down):                                                     # down: 0 at the top, 1 at the bottom
+        q = random.Random(round(s * 4) * 7 + seed).random()
+        streak = max(0.0, q - 0.45) * 1.3
+        broad = 0.5 + 0.5 * math.sin(s * 0.21 + seed) * math.sin(s * 0.063 + 2 * seed)
+        k = 0.96 - (1 - dark) * (0.45 + 0.55 * broad) * max(0.0, 1 - down * 1.3) - 0.28 * streak * (1 - 0.55 * down)
+        return (k, k * 0.985, k * 0.955)
+    return at
+
+
+class Way:
+    """A line of its own, given as [(metres ahead, metres left), ...] in the frame of the down track at S; up from its rail level there."""
+
+    def __init__(self, st, S, points, up=0.0, bend=True):
+        F = st.frame(S, 0, 0)
+        P = [Vector((o, 0, z)) for z, o in points]
+        if bend and len(P) > 2:                                          # round the corners
+            Q = [P[0]]
+            for p0, p1, p2, p3 in zip([P[0] * 2 - P[1]] + P[:-2], P[:-1], P[1:], P[2:] + [P[-1] * 2 - P[-2]]):
+                for i in range(1, 7):
+                    t = i / 6
+                    Q.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+            P = Q
+        self.p, self.up = [F @ p for p in P], up
+        self.d = [0.0]
+        for a, b in zip(self.p, self.p[1:]):
+            self.d.append(self.d[-1] + (b - a).length)
+        self.length = self.d[-1]
+
+    def frame(self, t, off=0.0, up=0.0):
+        t = min(max(t, 0.0), self.length)
+        i = next((i for i in range(len(self.d) - 1) if t <= self.d[i + 1]), len(self.d) - 2)
+        a, b = self.p[i], self.p[i + 1]
+        d = (b - a).normalized()
+        p = a.lerp(b, (t - self.d[i]) / (self.d[i + 1] - self.d[i])) + Vector((d.z, 0, -d.x)) * off + Vector((0, self.up + up, 0))
+        return Matrix(((d.z, 0, d.x, p.x), (0, 1, 0, p.y), (-d.x, 0, d.z, p.z), (0, 0, 0, 1)))
+
+    def at(self, t, off=0.0, up=0.0):
+        return self.frame(t, off, up).translation
+
+    def near(self, point):
+        """Distance along the way of the place nearest to a point of the set."""
+        best = min(range(len(self.p)), key=lambda i: (self.p[i].xz - Vector(point).xz).length)
+        return self.d[best]
+
+
 # ---- retaining walls --------------------------------------------------------------------------------------------------
 
 def mossy(st, seed=0):
@@ -260,10 +326,10 @@ def tufts(st, level, a, b, place, each=0.8, high=0.55, seed=1):
         c = st.point(s, off + 0.25 * (r.random() - 0.5), up)
         p = st.part(level, s)
         k = 0.7 + 0.6 * r.random()
-        for _ in range(5):
+        for _ in range(3):
             t, l = r.random() * 6.28, high * (0.5 + 0.8 * r.random())
             d = Vector((math.cos(t), 0, math.sin(t)))
-            e = Vector((-d.z, 0, d.x)) * 0.028
+            e = Vector((-d.z, 0, d.x)) * 0.034
             tip = c + d * l * (0.15 + 0.5 * r.random()) + Vector((0, l, 0))
             for x in (1, -1):
                 p.loft([[c - e * x, c + e * x], [tip - e * x * 0.15, tip + e * x * 0.15]], 'weed', shade=k, closed=False)

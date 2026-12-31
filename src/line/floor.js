@@ -201,6 +201,16 @@ const DRAW = /* glsl */ `
       return c;
     }
 
+    if (kind > 6.5 && plan > 7.5) {                                      // red brown brick tiles
+      vec2 e = p / vec2(0.066, 0.225);
+      e.y += 0.5 * mod(floor(e.x), 2.0);
+      vec2 m = floor(e);
+      vec3 c = mix(vec3(0.150, 0.042, 0.026), vec3(0.235, 0.075, 0.045), hash1(m)) * (1.0 + 0.3 * mid + 0.4 * fine);
+      float line = max(every(p.x, w.x, 0.066, 0.007), every(p.y + 0.1125 * mod(floor(e.x), 2.0), w.y, 0.225, 0.007));
+      gloss = 0.35 * (1.0 - line);
+      return mix(c, vec3(0.30, 0.27, 0.24), line * 0.75);
+    }
+
     // tiles of stairs and passages
     float t = kind < 6.5 ? 0.30 : 0.15;
     vec2 m = floor(p / t);

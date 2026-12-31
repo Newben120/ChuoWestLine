@@ -7,6 +7,7 @@
   "jinryo": { "name": "神領駅と東名高速", "station": "神領" },
   "kozoji": { "name": "高蔵寺駅", "station": "高蔵寺" },
   "kachigawa": { "name": "勝川駅", "station": "勝川", "from": 8236, "to": 8470, "slabTrack": [8236, 8470] },
-  "shinmoriyama": { "name": "新守山駅", "station": "新守山" }
+  "shinmoriyama": { "name": "新守山駅", "station": "新守山" },
+  "ozone": { "name": "大曽根駅", "station": "大曽根" }
  }
 }

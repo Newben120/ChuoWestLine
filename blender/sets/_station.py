@@ -267,7 +267,10 @@ class Station:
                             lift = st.point(a, ob, hb + thick) - q0
                             pitch, depth = {'folded': (0.5, 0.15), 'slate': (0, 0), 'flat': (0.45, 0.025)}[cover]
                             top_mat, low_mat = ('membrane', 'membrane') if clear else (mat, under)
-                            if cover == 'slate':                           # the waves are drawn (src/line/floor.js)
+                            if clear and cover == 'slate':
+                                flat(p, [q0, q1, st.point(b, od, hd + thick), st.point(a, ob, hb + thick)], 'membrane')
+                                flat(p, [q1 - UP * 0.02, q0 - UP * 0.02, st.point(a, ob, hb + thick - 0.02), st.point(b, od, hd + thick - 0.02)], 'membrane')
+                            elif cover == 'slate':                           # the waves are drawn (src/line/floor.js)
                                 c, d_ = st.point(b, od, hd + thick), st.point(a, ob, hb + thick)
                                 w, x0, x1 = lift.length, a - s0, b - s0
                                 p.drawn([(q0, (x0, 0)), (q1, (x1, 0)), (c, (x1, w)), (d_, (x0, w))], (SLATES / 10, 0, 0.5, 0))
@@ -627,7 +630,15 @@ class Station:
             n = UP.cross(Vector((d.x, 0, d.z)).normalized()) * thick / 2
             for level in levels:
                 p = st.part(level, (s0 + s1) / 2)
-                p.loft([[a - n + UP * l0, a + n + UP * l0, a + n + UP * h0, a - n + UP * h0], [b - n + UP * l1, b + n + UP * l1, b + n + UP * h1, b - n + UP * h1]], mat, shade)
+                if mat == 'brick':                                          # drawn, see src/line/floor.js
+                    for g in (1, -1):
+                        q = [(a + n * g + UP * l0, (h0 - l0, 0)), (b + n * g + UP * l1, (h1 - l1, d.length)), (b + n * g + UP * h1, (0, d.length)), (a + n * g + UP * h0, (0, 0))]
+                        p.drawn(q if g < 0 else q[::-1], (TILES / 10, 0.8, 0.5, 0.5))
+                    for u, v0, v1 in ((a, l0, h0), (b, l1, h1)):
+                        p.loft([[u - n + UP * v0, u + n + UP * v0], [u - n + UP * v1, u + n + UP * v1]], 'tile_brick', closed=False)
+                        p.loft([[u + n + UP * v0, u - n + UP * v0], [u + n + UP * v1, u - n + UP * v1]], 'tile_brick', closed=False)
+                else:
+                    p.loft([[a - n + UP * l0, a + n + UP * l0, a + n + UP * h0, a - n + UP * h0], [b - n + UP * l1, b + n + UP * l1, b + n + UP * h1, b - n + UP * h1]], mat, shade)
                 if cap and level < 2:
                     m = n * 1.25
                     p.loft([[a - m + UP * h0, a + m + UP * h0, a + m + UP * (h0 + 0.05), a - m + UP * (h0 + 0.05)], [b - m + UP * h1, b + m + UP * h1, b + m + UP * (h1 + 0.05), b - m + UP * (h1 + 0.05)]], cap)
@@ -731,7 +742,7 @@ class Station:
             if i % 4 == 2:
                 self.speaker(s + 0.4, o + (0.5 if out[0] > 0 else -0.5), horn, 1 if i % 8 == 2 else -1)
 
-    def pit(self, P, s0, s1, o0, o1, mouth, parts, depth=4.7, wall='tile_pale', high=1.12, cap='stainless', run=8.6, glassy=False, back='ad1', lintel=False):
+    def pit(self, P, s0, s1, o0, o1, mouth, parts, depth=4.7, wall='tile_pale', high=1.12, cap='stainless', run=8.6, glassy=False, back='ad1', parapet=None, shaft=None):
         """Way down through the platform. The opening lies between s0 and s1 and o0 and o1 (o0 > o1); mouth: -1 = one walks in from the Nagoya end, 1 = from the other.
         parts: [(kind, left, right)] with kind 'stairs', 'up' or 'down' (moving stairs, and the way they go). Give the returned hole to floor()."""
         st, h = self.st, self.h
@@ -739,6 +750,7 @@ class Station:
         a, b = (s0, s1) if mouth < 0 else (s1, s0)                          # from the mouth inward
         d = 1 if b > a else -1
         t = 0.16
+        parapet, shaft = parapet or wall, shaft or wall
         self.holes.append([[round(v, 3) for v in st.point(s, o, h - 0.02)] for s, o in ((s0, o0), (s0, o1), (s1, o1), (s1, o0))])
         end = b + d * 5.0                                                   # the passage goes on under the platform
         for level in LEVELS:
@@ -746,7 +758,7 @@ class Station:
             for o in (o0, o1):
                 c = [(a, o, low), (end, o, low), (end, o, h), (a, o, h)]
                 q = [st.point(*v) for v in c]
-                flat(st.part(level, (a + b) / 2), q, wall, 0.8, both=True)
+                flat(st.part(level, (a + b) / 2), q, shaft, 0.8, both=True)
             p = st.part(level, (a + b) / 2)
             m = (o0 + o1) / 2
             for q, mat, k in (([(a, o0, low), (a, o1, low), (end, o1, low), (end, o0, low)], 'tile_pit', 0.9), ([(end, o0, low), (end, o1, low), (end, o1, h), (end, o0, h)], 'room_dark', 1), ([(b, o0, h - 0.5), (b, o1, h - 0.5), (end, o1, h - 0.5), (end, o0, h - 0.5)], 'panel_white', 0.35)):
@@ -766,9 +778,9 @@ class Station:
                         p.rod(A + UP * y, B + UP * y, 0.022, 'stainless', 8 if level == 0 else 4)
                     flat(p, [A + UP * 0.14, B + UP * 0.14, B + UP * (high - 0.03), A + UP * (high - 0.03)], 'frosted', both=True)
         else:
-            self.panel([(a, o0 + t / 2), (b, o0 + t / 2)], h - 0.3, h + high, wall, t, cap)
-            self.panel([(a, o1 - t / 2), (b, o1 - t / 2)], h - 0.3, h + high, wall, t, cap)
-            self.panel([(b + d * t / 2, o0 + t), (b + d * t / 2, o1 - t)], h - 0.3, h + high, wall, t, cap)
+            self.panel([(a, o0 + t / 2), (b, o0 + t / 2)], h - 0.3, h + high, parapet, t, cap)
+            self.panel([(a, o1 - t / 2), (b, o1 - t / 2)], h - 0.3, h + high, parapet, t, cap)
+            self.panel([(b + d * t / 2, o0 + t), (b + d * t / 2, o1 - t)], h - 0.3, h + high, parapet, t, cap)
             for o in (o0 + t / 2, o1 - t / 2):
                 for level in (0, 1):
                     st.part(level, a).box((0, high / 2 + 0.02, 0), (t + 0.05, high + 0.06, t + 0.05), cap, matrix=st.frame(a, o, h))

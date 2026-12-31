@@ -127,6 +127,10 @@ MATS = {
     'slate_under': ((0.27, 0.235, 0.185), 0.0, 0.92),       # old corrugated slates seen from below
     'slate_roof': ((0.22, 0.205, 0.18), 0.0, 0.92),
     'plate_orange': ((0.85, 0.25, 0.03), 0.0, 0.5),
+    'steel_taupe': ((0.37, 0.305, 0.225), 0.1, 0.6),        # posts and beams of Chikusa
+    'steel_rust': ((0.24, 0.065, 0.032), 0.1, 0.8),
+    'wall_cream': ((0.56, 0.52, 0.42), 0.0, 0.8),
+    'plate_navy': ((0.02, 0.035, 0.09), 0.1, 0.5),
     'portal_blue': ((0.215, 0.262, 0.355), 0.35, 0.5),      # zinc of Kachigawa
     'louvre': ((0.60, 0.605, 0.60), 0.15, 0.55),
     'net_green': ((0.05, 0.30, 0.17), 0.0, 0.55),

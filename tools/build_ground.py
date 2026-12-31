@@ -1,4 +1,4 @@
-"""Says what covers the ground: public/world/cover.bin, three small pictures for each square of public/world/ground.json.
+"""Says what covers the ground: three small pictures for each square of public/world/ground.json, in public/world/cover/<column // 4>.bin.
 
 first   grey: distance to the edge of the carriageway (128 = edge, 1.6 m either way)
 second  grey: share of plants
@@ -164,17 +164,29 @@ def picture(c):
 
 
 def main():
-    blob = bytearray()
     with ProcessPoolExecutor(4, initializer=prepare) as pool:
-        for c, three in zip(G['chunks'], pool.map(picture, [c['c'] for c in G['chunks']], chunksize=4)):
-            c['p'] = []
-            for b in three:
-                c['p'].append([len(blob), len(b)])
-                blob += b
-            c.pop('b', None)
-    open(os.path.join(OUT, 'cover.bin'), 'wb').write(blob)
+        store(dict(zip((tuple(c['c']) for c in G['chunks']), pool.map(picture, [c['c'] for c in G['chunks']], chunksize=4))))
+
+
+def store(pictures):
+    """One file for every four columns of squares, so that a visitor only loads the part of the line around them."""
+    folder = os.path.join(OUT, 'cover')
+    os.makedirs(folder, exist_ok=True)
+    files = {}
+    for c in G['chunks']:
+        blob = files.setdefault(c['c'][0] // 4, bytearray())
+        c['p'] = []
+        for b in pictures[tuple(c['c'])]:
+            c['p'].append([len(blob), len(b)])
+            blob += b
+        c.pop('b', None)
+    for f in os.listdir(folder):
+        if f.endswith('.bin'):
+            os.remove(os.path.join(folder, f))
+    for k, blob in files.items():
+        open(os.path.join(folder, f'{k}.bin'), 'wb').write(blob)
     json.dump(G, open(os.path.join(OUT, 'ground.json'), 'w'), separators=(',', ':'))
-    print('squares', len(G['chunks']), 'MB', round(len(blob) / 1e6, 2))
+    print('squares', len(G['chunks']), 'MB', {k: round(len(b) / 1e6, 2) for k, b in sorted(files.items())})
 
 
 if __name__ == '__main__':

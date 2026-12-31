@@ -27,7 +27,7 @@ export class Walker {
 
   /** @param {string} station @param {string} [id] of the platform @param {number} [s] place along the down track */
   stand(station, id, s) {
-    const place = this.places.find((q) => q.station === station && (!id || q.p.id === id));
+    const place = this.places.find((q) => q.station === station && q.p.id === id) ?? this.places.find((q) => q.station === station) ?? this.places[0];
     this.place = place;
     const { p } = place;
     this.s = MathUtils.clamp(s ?? p.use[0] + (p.use[1] - p.use[0]) * 0.55, p.use[0] + 1, p.use[1] - 1);

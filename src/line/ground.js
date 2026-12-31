@@ -10,6 +10,7 @@ export class Ground {
   constructor(base, manifest, bytes, soils) {
     this.base = base;
     this.manifest = manifest;
+    this.covers = new Map();
     this.bytes = bytes;
     this.group = new Group();
     this.group.name = 'ground';
@@ -168,8 +169,9 @@ export class Ground {
     this.busy += 1;
     c.picture = 'loading';
     try {
-      this.pictures ??= fetch(`${this.base}cover.bin`).then((r) => r.arrayBuffer());
-      const all = await this.pictures;
+      const file = Math.floor(c.c[0] / 4);
+      if (!this.covers.has(file)) this.covers.set(file, fetch(`${this.base}cover/${file}.bin`).then((r) => { if (!r.ok) throw new Error(`cover ${file}: ${r.status}`); return r.arrayBuffer(); }));
+      const all = await this.covers.get(file);
       const bitmaps = await Promise.all(c.p.map(([at, size]) => createImageBitmap(new Blob([new Uint8Array(all, at, size)], { type: 'image/webp' }), { colorSpaceConversion: 'none' })));
       c.sample ??= this.#sample(bitmaps[0], bitmaps[1]);
       const cover = bitmaps.map((bitmap) => {
@@ -183,7 +185,7 @@ export class Ground {
     } catch (error) {
       console.warn(error);
       c.picture = null;
-      this.pictures = null;
+      this.covers.delete(Math.floor(c.c[0] / 4));
     }
     this.busy -= 1;
   }

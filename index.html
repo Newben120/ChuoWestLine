@@ -4,28 +4,43 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>中央西線 千種〜高蔵寺</title>
-<meta name="claude:search" content="中央西線の千種から高蔵寺までの線路と町並みを地図データから3Dで再現し、211系4両編成を走らせるページ。前面展望、運転台、車窓、線路際、上空から眺められ、運転と扉扱いは自動で進む。列車の走行シミュレーター、鉄道の前面展望、運転台の3D表示に近い。">
+<meta name="claude:search" content="中央西線の千種から高蔵寺までの線路と町並みを地図データから3Dで再現し、2020年3月のダイヤで211系と383系を走らせるページ。駅のホームを歩き、列車に乗り、前面展望、運転台、車窓、線路際、上空から眺められる。運転と扉扱いは自動で進む。列車の走行シミュレーター、鉄道の前面展望、運転台の3D表示に近い。">
 <link rel="stylesheet" href="/src/viewer/style.css">
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="3D表示"></canvas>
 <div id="load" role="status"><p>読み込み中</p><progress max="1" value="0"></progress></div>
 <header>
-  <p id="train"></p>
-  <p id="next"></p>
+  <p id="hour"><span id="clock"></span><span id="day"></span></p>
+  <p id="where"></p>
+  <p id="what"></p>
 </header>
-<nav id="views" aria-label="視点"></nav>
+<nav id="views" aria-label="視点"><button type="button" id="open">メニュー</button></nav>
 <p id="credit">地図・標高: 国土地理院</p>
+<table id="board-list" aria-label="このホームの発車案内"><tbody id="next"></tbody></table>
+<div id="stick" aria-hidden="true"><i></i></div>
+<button type="button" id="board" hidden></button>
 <section id="desk" aria-label="運転状況">
-  <ol id="stops"></ol>
-  <div id="meters">
-    <p class="big"><output id="speed">0</output><span>km/h</span></p>
-    <p><span>ハンドル</span><output id="handle">B3</output></p>
-    <p><span>BC圧</span><output id="bc">0</output><span>kPa</span></p>
-    <p><span>状態</span><output id="state"></output></p>
-  </div>
-  <div id="tools"></div>
+  <p class="big"><output id="speed">0</output><span>km/h</span></p>
+  <p><span>ハンドル</span><output id="handle">B3</output></p>
+  <p><span>BC圧</span><output id="bc">0</output><span>kPa</span></p>
+  <p><span>状態</span><output id="state"></output></p>
 </section>
+<button type="button" id="bare">表示を隠す</button>
+<dialog id="menu" aria-label="メニュー">
+  <button type="button" id="close" aria-label="閉じる">閉じる</button>
+  <h2>駅へ移る</h2>
+  <ul id="stations"></ul>
+  <h2>走っている列車</h2>
+  <ul id="trains"></ul>
+  <h2>時刻</h2>
+  <div class="row"><input type="time" id="time" aria-label="時刻"><span id="shift"></span></div>
+  <div class="row"><span id="days"></span></div>
+  <h2>時間の進み方</h2>
+  <div class="row"><span id="paces"></span></div>
+  <h2>音</h2>
+  <div class="row"><span id="sounds"></span></div>
+</dialog>
 <script type="module" src="/src/viewer/main.js"></script>
 </body>
 </html>

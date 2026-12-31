@@ -14,10 +14,10 @@ const resistance = (v) => (1.9 + 0.012 * v + 0.00035 * v * v) / 31;
 
 export class Train {
   /** @param {object} operation data/operation.json @param {{random?: () => number, skill?: number}} options skill 1 = stops in one go, 0 = has to brake again and again */
-  constructor(operation, { random = Math.random, skill = 1 } = {}) {
+  constructor(operation, { vehicle = '211-5000', random = Math.random, skill = 1 } = {}) {
     this.pressure = Object.values(operation.brake.bcPressure['211-5000'].steps);
     this.slowing = Object.values(operation.brake.decelerationPerStep.steps);
-    this.traction = operation.traction;
+    this.traction = operation.traction.vehicles?.[vehicle] ?? operation.traction;
     this.random = random;
     this.skill = skill;
     this.speed = 0;
@@ -31,6 +31,7 @@ export class Train {
     this.since = 9;                      // since a handle was moved last
     this.wish = null;
     this.guess = 0;
+    this.cap = Infinity;                 // slower than allowed, not to be early
   }
 
   /**
@@ -131,7 +132,7 @@ export class Train {
       this.#hand(0, 4, 0);
       return;
     }
-    const top = Math.min(this.ceiling(this.u), this.ceiling(this.u + v / KMH * 1.2));
+    const top = Math.min(this.ceiling(this.u), this.ceiling(this.u + v / KMH * 1.2), this.cap);
     if (v > top + 0.8) {
       const n = v > top + 5 ? 4 : v > top + 2.5 ? 3 : 2;
       this.#hand(0, Math.max(this.brake, n));
@@ -174,10 +175,10 @@ export class Train {
 }
 
 /** Speed allowed on a curve. @param {[number, number][]} table radius, speed */
-export function curveLimit(curvature, table, max) {
+export function curveLimit(curvature, table, max, over = 0) {
   const r = 1 / Math.max(Math.abs(curvature), 1e-6);
   const row = table.find(([radius]) => r < radius * 1.06);                  // the radius that comes out of the map is not exact
   if (!row) return max;
   const i = table.indexOf(row);
-  return Math.min(max, i ? table[i - 1][1] : 35);
+  return Math.min(max, (i ? table[i - 1][1] : 35) + over);
 }

@@ -241,6 +241,38 @@ export class Ground {
     this.busy -= 1;
   }
 
+  /** Height of the ground at a place, null outside the squares. */
+  height(x, z) {
+    const { chunk } = this.manifest;
+    this.byPlace ??= new Map(this.chunks.map((c) => [c.c.join(), c]));
+    const cx = Math.floor(x / chunk), cz = Math.floor(z / chunk);
+    const c = this.byPlace.get(`${cx},${cz}`);
+    if (!c) return null;
+    const p = c.mesh.geometry.attributes.position.array, index = c.mesh.geometry.index.array;
+    const CELL = 10, n = Math.ceil(chunk / CELL);
+    if (!c.cells) {                                                   // triangles by square of 10 m
+      c.cells = Array.from({ length: n * n }, () => []);
+      const at = (v) => Math.min(n - 1, Math.max(0, Math.floor(v / CELL)));
+      for (let t = 0; t < index.length; t += 3) {
+        const [a, b, d] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
+        const i1 = at(Math.max(p[a], p[b], p[d])), j1 = at(Math.max(p[a + 2], p[b + 2], p[d + 2]));
+        for (let i = at(Math.min(p[a], p[b], p[d])); i <= i1; i++) for (let j = at(Math.min(p[a + 2], p[b + 2], p[d + 2])); j <= j1; j++) c.cells[j * n + i].push(t);
+      }
+    }
+    const u = x - cx * chunk, v = z - cz * chunk;
+    let best = null;
+    for (const t of c.cells[Math.min(n - 1, Math.floor(v / CELL)) * n + Math.min(n - 1, Math.floor(u / CELL))]) {
+      const [a, b, d] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
+      const x1 = p[b] - p[a], z1 = p[b + 2] - p[a + 2], x2 = p[d] - p[a], z2 = p[d + 2] - p[a + 2], q = x1 * z2 - x2 * z1;
+      if (Math.abs(q) < 1e-9) continue;
+      const r = ((u - p[a]) * z2 - x2 * (v - p[a + 2])) / q, s = (x1 * (v - p[a + 2]) - (u - p[a]) * z1) / q;
+      if (r < -1e-4 || s < -1e-4 || r + s > 1.0001) continue;
+      const y = p[a + 1] + r * (p[b + 1] - p[a + 1]) + s * (p[d + 1] - p[a + 1]);
+      if (best === null || y > best) best = y;
+    }
+    return best;
+  }
+
   /** @param {Vector3} eye in the frame of the line @returns {boolean} everything near is there */
   update(eye, budget = 1) {
     let complete = this.busy === 0;

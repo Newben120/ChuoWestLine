@@ -1,179 +1,213 @@
 {
-  "status": "spec",
-  "source": "U1",
-  "control": "npc",
-  "cabAccess": true,
-  "playerDrives": false,
-  "crew": [
-    "運転士",
-    "車掌"
-  ],
-  "departure": {
-    "method": "ブザー合図",
-    "buzzerPattern": "長め1回"
-  },
-  "brake": {
-    "unit": "kPa",
-    "bcPressure": {
-      "211-5000": {
-        "certainty": "estimated",
-        "note": "利用者の推定値",
-        "steps": {
-          "N": 0,
-          "B1": 46,
-          "B2": 91,
-          "B3": 137,
-          "B4": 183,
-          "B5": 229,
-          "B6": 274,
-          "B7": 320,
-          "EB": 400
-        }
-      },
-      "383": {
-        "certainty": "borrowed",
-        "from": "211-5000",
-        "note": "資料が見つかるまでの代用"
-      }
-    },
-    "decelerationPerStep": {
-      "unit": "km/h/s",
-      "certainty": "estimated",
-      "steps": {
-        "N": 0,
-        "B1": 0.65,
-        "B2": 1.3,
-        "B3": 1.95,
-        "B4": 2.6,
-        "B5": 3.0,
-        "B6": 3.3,
-        "B7": 3.6,
-        "EB": 4.5
-      },
-      "note": "利用者の観察 (8両がホーム末端に55〜60 km/hで入りB4から段階緩めで止まる) と、211系5000番台の常用減速度3.5 km/h/s (W4) に合うように決めた値"
-    },
-    "regeneration": "最初は表のとおりに動かす。回生中の圧力の低下は後から足す"
-  },
-  "stopping": {
-    "style": "段階緩め",
-    "example": {
-      "cars": 8,
-      "entrySpeedKmh": [
-        55,
-        60
-      ],
-      "entryPoint": "ホーム末端",
-      "firstStep": "B4",
-      "then": "1段ずつ緩める"
-    },
-    "certainty": "利用者の観察"
-  },
-  "driverSkill": {
-    "varies": true,
-    "skilled": "段階緩めで一度に止める",
-    "unskilled": "ブレーキを何回も入れ直す"
-  },
-  "signals": {
-    "reactToTrains": true
-  },
-  "firstTrains": [
-    "211-5000 K20 (4両)",
-    "383 A4 (6両)"
-  ],
-  "scene": {
-    "season": "初夏〜夏",
-    "weather": "晴れ",
-    "time": "昼"
-  },
-  "crewVisible": true,
-  "services": {
-    "211-5000": [
-      "普通",
-      "快速"
-    ],
-    "383": [
-      "特急しなの"
-    ],
-    "overtaking": true,
-    "substitution": "未制作の車両が入る列車は、今ある車両で代用する"
-  },
-  "lod": "視点から離れるほど段階的に簡略化する",
-  "traction": {
+ "status": "spec",
+ "source": "U1",
+ "control": "npc",
+ "cabAccess": true,
+ "playerDrives": false,
+ "crew": [
+  "運転士",
+  "車掌"
+ ],
+ "departure": {
+  "method": "ブザー合図",
+  "buzzerPattern": "長め1回"
+ },
+ "brake": {
+  "unit": "kPa",
+  "bcPressure": {
+   "211-5000": {
     "certainty": "estimated",
+    "note": "利用者の推定値",
+    "steps": {
+     "N": 0,
+     "B1": 46,
+     "B2": 91,
+     "B3": 137,
+     "B4": 183,
+     "B5": 229,
+     "B6": 274,
+     "B7": 320,
+     "EB": 400
+    }
+   },
+   "383": {
+    "certainty": "borrowed",
+    "from": "211-5000",
+    "note": "資料が見つかるまでの代用"
+   }
+  },
+  "decelerationPerStep": {
+   "unit": "km/h/s",
+   "certainty": "estimated",
+   "steps": {
+    "N": 0,
+    "B1": 0.65,
+    "B2": 1.3,
+    "B3": 1.95,
+    "B4": 2.6,
+    "B5": 3.0,
+    "B6": 3.3,
+    "B7": 3.6,
+    "EB": 4.5
+   },
+   "note": "利用者の観察 (8両がホーム末端に55〜60 km/hで入りB4から段階緩めで止まる) と、211系5000番台の常用減速度3.5 km/h/s (W4) に合うように決めた値"
+  },
+  "regeneration": "最初は表のとおりに動かす。回生中の圧力の低下は後から足す"
+ },
+ "stopping": {
+  "style": "段階緩め",
+  "example": {
+   "cars": 8,
+   "entrySpeedKmh": [
+    55,
+    60
+   ],
+   "entryPoint": "ホーム末端",
+   "firstStep": "B4",
+   "then": "1段ずつ緩める"
+  },
+  "certainty": "利用者の観察"
+ },
+ "driverSkill": {
+  "varies": true,
+  "skilled": "段階緩めで一度に止める",
+  "unskilled": "ブレーキを何回も入れ直す"
+ },
+ "signals": {
+  "reactToTrains": true
+ },
+ "firstTrains": [
+  "211-5000 K20 (4両)",
+  "383 A4 (6両)"
+ ],
+ "scene": {
+  "season": "初夏〜夏",
+  "weather": "晴れ",
+  "time": "昼"
+ },
+ "crewVisible": true,
+ "services": {
+  "211-5000": [
+   "普通",
+   "快速"
+  ],
+  "383": [
+   "特急しなの"
+  ],
+  "overtaking": true,
+  "substitution": "未制作の車両が入る列車は、今ある車両で代用する"
+ },
+ "lod": "視点から離れるほど段階的に簡略化する",
+ "traction": {
+  "certainty": "estimated",
+  "start": 2.1,
+  "constantTo": 52,
+  "fieldTo": 85,
+  "notches": [
+   {
+    "to": 12,
+    "part": 0.45
+   },
+   {
+    "to": 30,
+    "part": 0.8
+   },
+   {
+    "to": 50,
+    "part": 1
+   },
+   {
+    "to": 80,
+    "part": 1
+   },
+   {
+    "to": 110,
+    "part": 1
+   }
+  ],
+  "note": "起動加速度 2.1 km/h/s は2M2Tの値 (W4)。速度による落ち方とノッチごとの速度は仮",
+  "vehicles": {
+   "383": {
     "start": 2.1,
-    "constantTo": 52,
-    "fieldTo": 85,
+    "constantTo": 60,
+    "fieldTo": 110,
     "notches": [
-      {
-        "to": 12,
-        "part": 0.45
-      },
-      {
-        "to": 30,
-        "part": 0.8
-      },
-      {
-        "to": 50,
-        "part": 1
-      },
-      {
-        "to": 80,
-        "part": 1
-      },
-      {
-        "to": 110,
-        "part": 1
-      }
+     {
+      "to": 20,
+      "part": 0.45
+     },
+     {
+      "to": 45,
+      "part": 0.8
+     },
+     {
+      "to": 70,
+      "part": 1
+     },
+     {
+      "to": 100,
+      "part": 1
+     },
+     {
+      "to": 130,
+      "part": 1
+     }
     ],
-    "note": "起動加速度 2.1 km/h/s は2M2Tの値 (W4)。速度による落ち方とノッチごとの速度は仮"
-  },
-  "limits": {
-    "max": {
-      "211-5000": 110
-    },
-    "certainty": "estimated",
-    "curves": [
-      [
-        200,
-        45
-      ],
-      [
-        250,
-        55
-      ],
-      [
-        300,
-        65
-      ],
-      [
-        400,
-        75
-      ],
-      [
-        450,
-        80
-      ],
-      [
-        500,
-        85
-      ],
-      [
-        600,
-        90
-      ],
-      [
-        700,
-        95
-      ],
-      [
-        800,
-        100
-      ],
-      [
-        1000,
-        105
-      ]
-    ],
-    "note": "最高速度 110 km/h は W4。曲線の制限は在来線で一般的な値。現地の制限標は未確認"
+    "certainty": "estimated"
+   }
   }
+ },
+ "limits": {
+  "max": {
+   "211-5000": 110,
+   "383": 130
+  },
+  "certainty": "estimated",
+  "curves": [
+   [
+    200,
+    45
+   ],
+   [
+    250,
+    55
+   ],
+   [
+    300,
+    65
+   ],
+   [
+    400,
+    75
+   ],
+   [
+    450,
+    80
+   ],
+   [
+    500,
+    85
+   ],
+   [
+    600,
+    90
+   ],
+   [
+    700,
+    95
+   ],
+   [
+    800,
+    100
+   ],
+   [
+    1000,
+    105
+   ]
+  ],
+  "note": "最高速度 110 km/h は W4。曲線の制限は在来線で一般的な値。現地の制限標は未確認。383系の最高速度 130 km/h と、振子で曲線を +30 km/h で走る値も推定",
+  "over": {
+   "383": 30
+  }
+ }
 }

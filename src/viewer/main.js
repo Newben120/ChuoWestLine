@@ -15,11 +15,14 @@ import { Parts } from '../line/parts.js';
 import { Rails } from '../line/rails.js';
 import { Structures } from '../line/structures.js';
 import { Conductor, Driver } from '../train/crew.js';
-import { Service } from '../train/service.js';
-import { TrainSet } from '../train/set.js';
+import { Fleet, Hero } from '../train/fleet.js';
+import { Stock } from '../train/stock.js';
+import { plans, seconds } from '../train/timetable.js';
 import { Cameras } from './cameras.js';
+import { Panel } from './panel.js';
 import { Sky } from './sky.js';
 import { distance, Sound } from './sound.js';
+import { Walker } from './walker.js';
 
 const BASE = import.meta.env.BASE_URL;
 const INSIDE = { lamp: 0.18, day: [0.165, 0.175, 0.19] };
@@ -28,6 +31,7 @@ const CAB_BOOST = 1.9;
 const DIAL = { speed: 140, pressure: 1000 };
 const NOTCHES = 5, BRAKES = 9;
 const RECENTRE = 600;
+const DOORWAY = 3;                       // metres from which one can step into the train
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -57,6 +61,7 @@ class App {
     this.sky = new Sky(this.renderer, this.scene, this.coarse ? 2048 : 4096);
     this.sound = new Sound(BASE);
     this.pace = 1;
+    this.day = query.get('day') === 'holiday' ? 'holiday' : 'weekday';
     this.saloons = new Map();
     this.line = new Line(route, section, operation);
     addEventListener('resize', () => this.#resize());
@@ -65,58 +70,146 @@ class App {
 
   async load() {
     const progress = (v) => { $('load').querySelector('progress').value = v; };
-    const [{ formation, errors }, ground, parts] = await Promise.all([
+    const [{ formation, errors }, ground, parts, ...stocks] = await Promise.all([
       loadFormation({
         formation: formationData, displays, dimensions, interior, lampLights: false, resolveUrl: (def) => `${BASE}k20/${def.id}.glb`,
         onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
       }),
       Ground.load(`${BASE}world/`),
       Parts.load(`${BASE}parts/`, ['track']),
+      Stock.load(`${BASE}trains/`, 'k20'),
+      Stock.load(`${BASE}trains/`, 'a4'),
     ]);
     if (errors.length) console.warn(...errors);
     this.formation = formation;
     this.ground = ground;
     this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 });
     this.structures = new Structures(this.line);
-    this.world.add(ground.group, this.rails.group, this.structures.group, ...formation.cars.map((c) => c.root));
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
-    this.set = new TrainSet(formation);
-    this.run = timetable.solo4car.weekday.find((t) => t.no === '143M');
-    formation.setServiceType('local', { immediate: true });
-    formation.setDestination('kozoji', { immediate: true });
-    formation.setHeadlights({ front: true, rear: false });
-    formation.setTaillights({ front: false, rear: true });
-    formation.setPantograph(1);
-    formation.setEmission({ roll: 0.12, led: 1.3, cabin: 0.05 });
-    this.service = new Service(this.line, this.set, { path: 'downKozoji5', vehicle: '211-5000', skill: query.get('skill') ? Number(query.get('skill')) : 1 });
-    this.service.listen((type, detail) => this.#heard(type, detail));
-    formation.doors.listen((type, detail) => this.#door(type, detail));
-    this.lead = formation.cars.find((c) => c.def.cab === 'front');
-    this.tail = formation.cars.find((c) => c.def.cab === 'rear');
-    this.driver = new Driver(this.lead);
-    this.conductor = new Conductor(this.tail);
+    this.hero = new Hero(formation);
+    this.fleet = new Fleet({
+      line: this.line, stocks: new Map(stocks.map((s) => [s.id, s])), hero: this.hero, displays, motion: interior.doorway.motion,
+      plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
+    });
+    this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
+    this.world.add(ground.group, this.rails.group, this.structures.group, this.fleet.group);
+    this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
+    this.walker = new Walker(this.structures, this.line);
     this.cameras = new Cameras(this, $('view'));
-    this.#panel();
-    if (query.has('stop')) this.service.jump(Number(query.get('stop')));
-    if (query.has('u')) this.place(Number(query.get('u')), Number(query.get('v') ?? 80));
-    this.cameras.use(query.get('view') ?? 'out');
+    this.panel = new Panel(this);
+    this.#begin();
     this.still = query.has('still');
     this.renderer.setAnimationLoop((t) => this.frame(t));
     progress(1);
     $('load').classList.add('done');
-    await this.saloon(this.lead);
   }
 
-  /** For checks: put the running train somewhere. @param {number} u place of its leading end @param {number} speed km/h */
-  place(u, speed) {
+  /** Where the visit starts; the address can say so for checks and for pictures: ?t=13:25&at=千種&view=walk, ?train=143M&view=cab&u=5000&v=60 */
+  #begin() {
+    this.setTime(seconds(query.get('t') ?? '13:24:50'));
+    const at = query.get('at'), no = query.get('train');
+    this.walker.stand(at ?? '千種', query.get('platform') ?? undefined, query.has('s') ? Number(query.get('s')) : undefined);
+    if (query.has('yaw')) this.walker.look.yaw = Number(query.get('yaw'));
+    this.cameras.use('walk');
+    if (!no && !query.has('view')) return;
+    const service = this.fleet.services.find((s) => s.run.no === no) ?? this.fleet.services.find((s) => s.run.stock === 'k20');
+    if (service && query.has('u')) service.put(Number(query.get('u')), Number(query.get('v') ?? 80));
+    if (service) this.follow(service, query.get('view') ?? 'out');
+    if (query.get('view') === 'walk') this.view('walk');
+  }
+
+  setTime(now) {
     const { service } = this;
-    const next = service.stops.findIndex((s) => s.u > u);
-    service.jump(Math.max(next - 1, 0));
-    this.formation.setDoors('both', 0);
-    Object.assign(service.train, { u, speed, brake: 0, bc: 0 });
-    service.train.depart(service.stops[Math.max(next, 1)].u);
-    service.phase = 'running';
-    service.place();
+    this.fleet.setTime(((now % 86400) + 86400) % 86400);
+    if (!service) return;
+    const same = this.fleet.services.find((s) => s.run.no === service.run.no);
+    if (same) this.service = same; else this.#leave();
+  }
+
+  setDay(day) {
+    this.day = day;
+    this.fleet.plans = plans(this.line, timetable, day);
+    this.service = null;
+    this.setTime(this.fleet.now);
+    this.view('walk');
+  }
+
+  /** Stand on a platform. */
+  go(station, platform) {
+    this.walker.stand(station, platform);
+    this.view('walk');
+  }
+
+  /** Look at a train or ride in it. */
+  follow(service, view) {
+    this.service = service;
+    this.board = null;
+    const now = this.cameras.id;
+    this.view(view ?? (now === 'walk' || !now ? 'out' : now));
+  }
+
+  view(id) {
+    if (id !== 'walk' && !this.service) return;
+    if (['cab', 'desk', 'window'].includes(id) && !this.inside) id = 'out';
+    if (id === 'walk' && this.service && this.cameras.id && this.cameras.id !== 'walk') this.#stepOut();
+    this.cameras.use(id);
+  }
+
+  /** The visitor who leaves a train stands on the platform nearest to it. */
+  #stepOut() {
+    const p = this.service.consist.middle();
+    const s = this.line.main.nearest(p.x, p.z).s;
+    const near = this.walker.places.map((q) => [Math.abs((q.p.use[0] + q.p.use[1]) / 2 - s), q]).sort((a, b) => a[0] - b[0])[0][1];
+    const { phase, at, stops } = this.service;
+    if (phase !== 'running' && at >= 0 && stops[at].name === near.station) this.walker.beside(this.board ? this.board.position : p, near.station);
+    else this.walker.stand(near.station, near.p.id);
+  }
+
+  #leave() {
+    this.cameras.use('walk');
+    this.service = null;
+  }
+
+  /** Only the 211系 has rooms that can be entered so far. */
+  get inside() {
+    return this.service?.consist.units[0].kind === 'k20';
+  }
+
+  /** Car with the driver, as the camera needs it. */
+  get lead() {
+    const { consist, dir } = this.service;
+    return { pose: dir > 0 ? consist.cars[0] : consist.cars.at(-1), back: dir < 0 };
+  }
+
+  /** Car the visitor sits in. */
+  get seat() {
+    return { pose: this.board ?? this.lead.pose, back: this.service.dir < 0 };
+  }
+
+  /** What one can do at an open door. */
+  offer() {
+    const { cameras, walker, service } = this;
+    if (cameras.id === 'walk') {
+      let best = null;
+      for (const s of this.fleet.services) {
+        if (s.phase !== 'boarding' || s.consist.units[0].kind !== 'k20') continue;
+        const stop = s.stops[s.at];
+        if (stop.name !== walker.place.station || (stop.dep === undefined && !s.plan.next)) continue;
+        for (const c of s.consist.cars) {
+          const local = walker.eye.clone().sub(c.position).applyQuaternion(c.quaternion.clone().invert());
+          if (Math.sign(local.x) !== (stop.side === 'L' ? 1 : -1) || Math.abs(local.x) > 1.5 + DOORWAY) continue;
+          const d = Math.min(...[6.5, 0, -6.5].map((z) => Math.abs(z - local.z)));
+          if (d < 1.6 && (!best || d < best.d)) best = { d, s, c };
+        }
+      }
+      return best && { label: 'この列車に乗る', act: () => { this.follow(best.s, 'window'); this.board = best.c; } };
+    }
+    if (service && service.phase === 'boarding' && this.board && cameras.id === 'window') return { label: `${service.stops[service.at].name}で降りる`, act: () => this.view('walk') };
+    return null;
+  }
+
+  step() {
+    this.offer()?.act();
   }
 
   saloon(car) {
@@ -147,9 +240,15 @@ class App {
   frame(time) {
     const dt = Math.min((time - (this.last ?? time)) / 1000, 0.1);
     this.last = time;
-    if (!this.still) for (let i = 0; i < this.pace; i++) this.service.update(dt);
+    const { cameras, hero } = this;
+    const room = cameras.room;
+    const pose = room === 'cab' ? this.lead.pose : room === 'saloon' ? this.seat.pose : null;
+    const ride = pose && { service: this.service, unit: pose.unit };
+    const steps = this.still ? 1 : this.pace;
+    for (let i = 0; i < steps; i++) this.fleet.update(this.still ? 0 : dt, cameras.eye, ride);
+    cameras.enter(pose ? hero.car(pose.index) : null);
     this.#cab(dt);
-    const { eye } = this.cameras.update(dt);
+    const { eye } = cameras.update(dt);
     if (eye.distanceTo(this.origin) > RECENTRE) {
       this.origin.copy(eye).round();
       this.world.position.copy(this.origin).negate();
@@ -157,108 +256,80 @@ class App {
     }
     this.camera.position.copy(eye).sub(this.origin);
     this.camera.updateMatrixWorld();
-    for (const car of this.formation.cars) {
+    let ready = true;
+    for (const c of hero.unit?.cars ?? []) {
+      const car = hero.car(c.index);
+      const d = distance(c.position, eye);
+      const near = d < (room === 'out' ? 24 : 34);
+      if (near) this.saloon(car);
+      if (near && !car.saloon) ready = false;
       if (!car.saloon) continue;
-      const d = distance(car.root.position, eye);
-      const near = d < (car === this.lead ? 34 : 22);
       if (near !== car.saloon.root.visible) car.showSaloon(near);
       if (near) car.saloon.thin(car.root.worldToLocal(eye.clone().sub(this.origin)).z, 1, d < 12);
     }
-    this.set.place(this.set.path, this.set.front);
     this.rails.update(eye, this.still ? 40 : 3);
     this.settled = this.ground.update(eye, this.still ? 40 : 1);
-    this.sky.follow(this.cameras.shade.clone().sub(this.origin));
-    this.sky.reach(this.cameras.reach);
-    this.renderer.toneMappingExposure = EXPOSURE[this.cameras.room];
-    this.sound.run(this.service.train.speed, this.cameras.room === 'out' ? this.#away(eye) : 0, this.cameras.room !== 'out');
-    this.#show();
-    if (this.still && !(this.settled && this.lead.saloon)) return;          // pictures for checks: only the finished one
+    this.sky.follow(cameras.shade.clone().sub(this.origin));
+    this.sky.reach(cameras.reach);
+    this.renderer.toneMappingExposure = EXPOSURE[room];
+    this.#noise(eye, room);
+    this.panel.update();
+    if (this.still && !(this.settled && ready)) return;                      // pictures for checks: only the finished one
     this.renderer.render(this.scene, this.camera);
+    this.drawn = (this.drawn ?? 0) + 1;
   }
 
-  #away(eye) {
-    return Math.min(...this.formation.cars.map((c) => distance(c.root.position, eye)));
+  /** The loudest train. */
+  #noise(eye, room) {
+    if (room !== 'out') { this.sound.run(this.service.train.speed, 0, true); return; }
+    let best = [0, 1e4], loud = -1;
+    for (const s of this.fleet.services) {
+      const d = s.consist.distance(eye);
+      const l = (s.train.speed / 90) ** 1.3 * 8 / (8 + d);
+      if (l > loud) { loud = l; best = [s.train.speed, d]; }
+    }
+    this.sound.run(...best, false);
   }
 
+  /** Driver and conductor of the train that is shown in full, and the handles and gauges of its cab. */
   #cab(dt) {
-    const { train } = this.service;
-    this.driver.update(dt, { master_controller: train.notch / NOTCHES, brake_valve: train.brake / BRAKES });
-    this.lead.setCabPart('gauge_speed', train.speed / DIAL.speed);
-    this.lead.setCabPart('gauge_pressure_brake', train.bc / DIAL.pressure);
-    this.conductor.side(this.service.next.side);
-  }
-
-  #heard(type) {
-    if (type === 'buzzer') {
-      const { eye, room, car } = this.cameras;
-      const cab = this.lead.root.position;
-      const inCab = room === 'cab';
-      this.sound.play('buzzer', inCab ? 1 : distance(cab, eye), { walls: inCab ? 0 : car === this.lead ? 0.7 : 1, gain: 1.6 });
+    const { unit, service } = this.hero;
+    const cars = service?.consist.cars ?? [];
+    const lead = service && (service.dir > 0 ? cars[0] : cars.at(-1)), tail = service && (service.dir > 0 ? cars.at(-1) : cars[0]);
+    for (const [end, index] of [['front', 0], ['rear', 3]]) {
+      const [driver, conductor] = this.crew[end];
+      const car = this.hero.car(index);
+      const own = unit?.cars.find((c) => c.index === index);
+      for (const [who, there] of [[driver, own && own === lead], [conductor, own && own === tail]]) if ((who.car === car) !== Boolean(there)) who.board(there ? car : null);
+      if (driver.car) {
+        const { train } = service;
+        driver.update(dt, { master_controller: train.notch / NOTCHES, brake_valve: train.brake / BRAKES });
+        car.setCabPart('gauge_speed', train.speed / DIAL.speed);
+        car.setCabPart('gauge_pressure_brake', train.bc / DIAL.pressure);
+      }
+      if (conductor.car && service.next) conductor.side(service.next.side);
     }
   }
 
-  #door(type, { carId, side, door, action, at, wait } = {}) {
-    if (type !== 'door:signal') return;
-    const car = this.formation.car(carId);
-    const place = car.doorway(side, door).add(this.origin).sub(this.world.position).sub(this.origin);
-    const d = distance(place, this.cameras.eye);
-    const lead = interior.doorway.motion.sound[action].lead;
-    this.sound.play(action, d, { walls: this.cameras.room === 'cab' ? 0.8 : 0, delay: Math.max(wait - lead, 0), from: at, gain: 0.7 });
+  #heard(type, detail, service) {
+    if (type === 'door:signal') this.#door(detail, service);
+    if (type === 'follow' && this.service === detail.from) this.service = service;
+    if (type === 'left' && this.service === service) this.#leave();
+    if (type === 'buzzer') {
+      const { eye, room } = this.cameras;
+      const cab = service.dir > 0 ? service.consist.cars[0] : service.consist.cars.at(-1);
+      const inCab = room === 'cab' && this.service === service;
+      this.sound.play('buzzer', inCab ? 1 : distance(cab.position, eye), { walls: inCab ? 0 : 0.7, gain: 1.6 });
+    }
   }
 
-  #panel() {
-    const button = (parent, label, act, pressed) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = label;
-      if (pressed !== undefined) b.setAttribute('aria-pressed', pressed);
-      b.addEventListener('click', () => act(b));
-      parent.append(b);
-      return b;
-    };
-    const { views } = this.cameras;
-    this.viewButtons = Object.entries(views).map(([id, v]) => [id, button($('views'), v.label, () => this.cameras.use(id), false)]);
-    this.cameras.changed = (id) => this.viewButtons.forEach(([k, b]) => b.setAttribute('aria-pressed', k === id));
-    this.stopItems = this.service.stops.map((s, i) => {
-      const li = document.createElement('li');
-      button(li, s.name, () => this.service.jump(i)).title = `${s.name}へ移る`;
-      $('stops').append(li);
-      return li;
-    });
-    const pace = button($('tools'), '速さ ×1', () => {
-      this.pace = this.pace === 1 ? 4 : this.pace === 4 ? 10 : 1;
-      pace.textContent = `速さ ×${this.pace}`;
-    });
-    const skill = button($('tools'), '', () => {
-      const { train } = this.service;
-      train.skill = train.skill > 0.5 ? 0.2 : 1;
-      name();
-    });
-    const name = () => { skill.textContent = `運転士: ${this.service.train.skill > 0.5 ? '上手' : '不慣れ'}`; };
-    name();
-    const sound = button($('tools'), '音 入', () => {
-      this.sound.setOn(!this.sound.on);
-      sound.textContent = `音 ${this.sound.on ? '入' : '切'}`;
-    });
-    const bare = button($('tools'), '表示を隠す', () => {
-      const on = document.body.classList.toggle('bare');
-      bare.textContent = on ? '表示を戻す' : '表示を隠す';
-    });
-    $('train').textContent = `${this.run.no} ${this.run.type} ${this.run.to}行  211系K20編成 4両`;
-  }
-
-  #show() {
-    const { service } = this;
-    const { train } = service;
-    const set = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
-    const running = service.phase === 'running';
-    const left = service.next.u - train.u;
-    set('next', running ? `次は ${service.next.name}  ${left > 950 ? `${(left / 1000).toFixed(1)} km` : `${Math.max(0, Math.round(left / 10) * 10)} m`}` : service.next.name);
-    set('speed', String(Math.round(train.speed)));
-    set('handle', train.brake ? (train.brake === 8 ? '非常' : `B${train.brake}`) : train.notch ? `P${train.notch}` : 'N');
-    set('bc', String(Math.round(train.bc)));
-    set('state', service.status);
-    this.stopItems.forEach((li, i) => li.classList.toggle('now', service.stops[i] === service.next));
+  #door({ carId, side, door, action, at, wait }, service) {
+    const car = service.consist.cars.find((c) => c.doors.id === carId);
+    const { eye, room } = this.cameras;
+    if (distance(car.position, eye) > 60) return;
+    const place = new Vector3(side === 'L' ? 1.4 : -1.4, 2.2, [6.5, 0, -6.5][door - 1]).applyQuaternion(car.quaternion).add(car.position);
+    const { lead } = interior.doorway.motion.sound[action];
+    this.sound.play(action, distance(place, eye), { walls: room === 'cab' ? 0.8 : 0, delay: Math.max(wait - lead, 0), from: at, gain: 0.7 });
   }
 }
 

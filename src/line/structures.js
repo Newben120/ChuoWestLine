@@ -71,29 +71,31 @@ export class Structures {
     for (const t of tracks.values()) for (const [a, b] of t.bridges) if (b - a > 4) this.#bridge(t, Math.max(a, 0), Math.min(b, t.length));
   }
 
-  #platform(p) {
+  /** Edges of a platform at a place along the down track: left and right one seen toward Nakatsugawa, on its top. @returns {number[][]} two points on the line */
+  edge(p, s) {
     const down = this.tracks.get('down');
-    const [s0, s1] = p.body;
-    const n = Math.round((s1 - s0) / PITCH);
-    const m = down.at((s0 + s1) / 2);
-    const origin = new Vector3(m.x, m.y, m.z);
-    const beside = (id, s, side, off) => {                             // side +1 = left of the track
-      const q = down.at(s);
+    const q = down.at(s);
+    const beside = (id, side, off) => {                                // side +1 = left of the track
       const t = this.tracks.get(id);
       const e = t.at(t.nearest(q.x, q.z).s);
       let [lx, lz] = left(e);
       const turn = e.tx * q.tx + e.tz * q.tz < 0 ? -1 : 1;             // the track may be laid out the other way
       lx *= turn * side;
       lz *= turn * side;
-      return [e.x + lx * off - origin.x, e.y + this.top - origin.y, e.z + lz * off - origin.z];
+      return [e.x + lx * off, e.y + this.top, e.z + lz * off];
     };
-    const edges = [];
-    for (let i = 0; i <= n; i++) {
-      const s = s0 + (s1 - s0) * i / n;
-      if (p.kind === 'island') edges.push([beside(p.tracks[0], s, -1, EDGE), beside(p.tracks[1], s, 1, EDGE)]);
-      else if (p.side === 'R') edges.push([beside(p.tracks[0], s, -1, EDGE), beside(p.tracks[0], s, -1, EDGE + p.width)]);
-      else edges.push([beside(p.tracks[0], s, 1, EDGE + p.width), beside(p.tracks[0], s, 1, EDGE)]);
-    }
+    if (p.kind === 'island') return [beside(p.tracks[0], -1, EDGE), beside(p.tracks[1], 1, EDGE)];
+    if (p.side === 'R') return [beside(p.tracks[0], -1, EDGE), beside(p.tracks[0], -1, EDGE + p.width)];
+    return [beside(p.tracks[0], 1, EDGE + p.width), beside(p.tracks[0], 1, EDGE)];
+  }
+
+  #platform(p) {
+    const down = this.tracks.get('down');
+    const [s0, s1] = p.body;
+    const n = Math.round((s1 - s0) / PITCH);
+    const m = down.at((s0 + s1) / 2);
+    const origin = new Vector3(m.x, m.y, m.z);
+    const edges = Array.from({ length: n + 1 }, (_, i) => this.edge(p, s0 + (s1 - s0) * i / n).map((q) => [q[0] - origin.x, q[1] - origin.y, q[2] - origin.z]));
     const mix = (a, b, d) => {                                          // d metres from a, or from b when negative
       const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
       const f = d >= 0 ? d / l : 1 + d / l;

@@ -12,7 +12,24 @@ export class Line {
     this.main = this.tracks.get('down');
   }
 
-  /** Stops of a path: middle of the platform (d) and its side of the train. @returns {{name: string, d: number, side: 'L' | 'R', room: number}[]} */
+  /** Path along a main track with some of the detours of data/section.json. @param {'down' | 'up'} main @param {string[]} via @returns {string} its id */
+  compose(main, via = []) {
+    const id = [main, ...via].join('+');
+    if (!this.paths.has(id)) {
+      const pieces = [];
+      let at = 0;
+      for (const d of via.map((v) => this.section.detours[v]).sort((a, b) => a.from - b.from)) {
+        if (d.main !== main) throw new RangeError(`${id}: a detour of the other track`);
+        pieces.push([main, at, d.from], ...d.pieces);
+        at = d.to;
+      }
+      if (at !== null) pieces.push([main, at, null]);
+      this.paths.set(id, new Path(this.tracks, pieces));
+    }
+    return id;
+  }
+
+  /** Stops of a path: middle of the platform (d) and its side of the train. @returns {{name: string, track: string, d: number, side: 'L' | 'R', room: number}[]} */
   stops(path) {
     const list = [];
     for (const station of this.section.stations) {
@@ -22,7 +39,7 @@ export class Line {
           const track = this.tracks.get(id);
           const q = track.at(track.nearest(c.x, c.z).s);
           const near = path.nearest(q.x, q.z);
-          if (near.track === track && near.distance < 1) list.push({ name: station.name, d: near.d, side, room: p.use[1] - p.use[0] });
+          if (near.track === track && near.distance < 1) list.push({ name: station.name, track: id, d: near.d, side, room: p.use[1] - p.use[0] });
         }
       }
     }
@@ -34,10 +51,10 @@ export class Line {
    * @param {Path} path @param {1 | -1} dir 1 = toward Nakatsugawa @param {number} length of the train @param {string} type for its highest speed
    */
   way(path, dir, length, type) {
-    const { curves, max } = this.operation.limits;
+    const { curves, max, over } = this.operation.limits;
     const step = 10;
     const n = Math.ceil(path.length / step) + 1;
-    const own = Array.from({ length: n }, (_, i) => curveLimit(path.curvature(Math.min(i * step, path.length)), curves, max[type]));
+    const own = Array.from({ length: n }, (_, i) => curveLimit(path.curvature(Math.min(i * step, path.length)), curves, max[type], over?.[type]));
     const tail = Math.ceil(length / step);
     const place = (u) => (dir > 0 ? u : path.length - u);
     const limit = (u) => {                                                 // the whole train has to be out of the curve

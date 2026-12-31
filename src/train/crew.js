@@ -117,17 +117,24 @@ export class Person {
 
 /** The driver sits at the desk of the leading cab with a hand on each handle. */
 export class Driver extends Person {
-  constructor(car) {
+  constructor() {
     super({ hip: [0.9, 2.06, 8.62], sitting: true, feet: 1.49 });
-    this.car = car;
     this.at = {};
-    car.root.add(this.root);
     this.root.name = 'driver';
+  }
+
+  /** Take the seat in a cab, or leave with null. */
+  board(car) {
+    this.car = car;
+    if (!car) { this.root.removeFromParent(); return; }
+    car.root.add(this.root);
+    this.root.rotation.y = car.def.cab === 'rear' ? Math.PI : 0;
+    this.root.updateMatrixWorld(true);
   }
 
   /** @param {{master_controller: number, brake_valve: number}} handles 0..1 */
   update(dt, handles) {
-    const { cab } = this.car.saloon ?? {};
+    const { cab } = this.car?.saloon ?? {};
     if (!cab) return;
     const v = new Vector3();
     const work = (arm, name) => {
@@ -144,16 +151,19 @@ export class Driver extends Person {
 
 /** The conductor stands at the side window of the rear cab. */
 export class Conductor extends Person {
-  constructor(car) {
+  constructor() {
     super({ hip: [0, 2.02, 0], sitting: false, feet: 1.18 });
-    this.car = car;
-    car.root.add(this.root);
     this.root.name = 'conductor';
-    this.side('R');
+  }
+
+  board(car) {
+    this.car = car;
+    if (car) car.root.add(this.root); else this.root.removeFromParent();
   }
 
   /** @param {'L' | 'R'} side of the car where the platform is */
   side(side) {
+    if (!this.car) return;
     const end = this.car.def.cab === 'front' ? 1 : -1;
     const s = side === 'L' ? 1 : -1;
     this.root.position.set(s * 0.95, 0, end * 8.86);

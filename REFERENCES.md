@@ -22,3 +22,10 @@ W1〜W4、W10 は二次資料。重要な点は、写真や公式資料で確か
 - G1〜G5 の出典表示は「国土地理院」。一般に公開する前に、国土地理院コンテンツ利用規約と、測量成果の複製・使用の申請が要るかどうかを確かめる。
 - `tools/fetch.py` が取得し、`tools/build_route.py` が `data/route.json` を、`tools/build_terrain.py` が `public/world/` を作る。
 - OpenStreetMap (Overpass、Geofabrik) は接続が切れて使えなかった。線路は G3 の方が細かいので使っていない。
+
+## 調査のメモ
+- L1 `notes/lineside.md` 線路設備、橋、沿線の建物と植生。
+- L2 `notes/signals.md` 信号機、標識、停止位置目標。
+- L3 `notes/stations_west.md` 千種、大曽根、新守山、勝川。
+- L4 `notes/stations_east.md` 春日井、神領と車両区、高蔵寺。
+- それぞれに、見た資料の場所、撮影時期、確認済み / 推定 / 未確認の区別がある。メモの中の `research/` の写真は手元だけに置き、コミットしていない。

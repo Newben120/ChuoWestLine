@@ -46,3 +46,11 @@ PORT=41xx node tools/check/shot.cjs '[{"out":"/絶対パス/a.png","q":"t=13:27:
 - 根拠は写真と資料。推定で作った所はコメントではなくノート (担当の notes) の「推定で作った所」に書く。
 - ホームと車内と前面展望から見えない所は作らない。
 - 手本: `blender/sets/yada.py` (矢田川橋梁)。
+
+## 駅の道具 (`blender/sets/_station.py`)
+- `Station(名前, 駅名, s0, s1, 番線, runs=)` を作り、`S.platform('1-2')` でホームの縁を得る。`S.floor`、`S.canopy`、`S.pit` (下りる階段)、`S.climb` と `S.housing` (上る階段と囲い)、`S.lift`、`S.board`、`S.name_hang`、`S.bench`、`S.machine`、`S.doors` (乗車位置) などを並べ、最後に `S.save()`。
+- 絵は `_station_art.py` (駅名標、案内、時刻表、広告、自動販売機)。
+- 床や壁のくり返し模様は材料 `floor` で、頂点の色に種類を入れて `src/line/floor.js` が描く (0 床、1 使わない端、2 石積み、3 コンクリート、4・5 点字ブロック、6 踏面、7 タイル (8はレンガ)、8・9 スレート)。
+- 地面より下りる穴は `S.pit` が返す範囲を `S.floor(holes=…)` に渡す。画面側は `src/line/pits.js` が地面を抜く。
+- `S.block(s0, s1, off0, off1)` に書いた所は人が通れない。作ったら `node tools/check_walk.mjs` を走らせる。
+- 手本: `kozoji.py`、`chikusa.py`。

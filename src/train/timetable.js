@@ -39,5 +39,9 @@ export function plans(line, timetable, day) {
       since: starts ? seconds(run.since ?? '0:00') : undefined, until: ends ? seconds(run.until) : undefined, next: run.next, after: run.after,
     };
   });
+  for (const p of list) {                                                // a set that has turned stands there as its next train from then on
+    const before = p.after && list.find((q) => q.run.no === p.after);
+    if (before?.until !== undefined && p.since !== undefined) p.since = Math.min(p.since, before.until);
+  }
   return list;
 }

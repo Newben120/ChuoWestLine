@@ -36,6 +36,7 @@ export class Walker {
     this.s = MathUtils.clamp(s ?? p.use[0] + (p.use[1] - p.use[0]) * 0.55, p.use[0] + 1, p.use[1] - 1);
     this.f = p.kind === 'island' ? 0.42 : p.side === 'R' ? 0.35 : 0.65;
     this.#settle(null);
+    this.#clear();
     const c = this.line.main.at(this.s);
     this.look.yaw = Math.atan2(c.tx, c.tz) + (p.kind === 'island' || p.side === 'R' ? 0.35 : -0.35);          // toward Nakatsugawa, a little to the track
     this.look.pitch = -0.04;
@@ -57,7 +58,26 @@ export class Walker {
     const w = Math.hypot(b[0] - a[0], b[2] - a[2]);
     this.f = best.near ? 1.8 / w : 1 - 1.8 / w;
     this.#settle(null);
+    this.#clear();
     this.look.yaw = Math.atan2(point.x - this.eye.x, point.z - this.eye.z);
+  }
+
+  /** Is there a thing where the visitor stands? */
+  #inside(margin = BODY) {
+    const c = this.line.main.at(this.s), [lx, lz] = left(c), off = (this.eye.x - c.x) * lx + (this.eye.z - c.z) * lz;
+    return (this.blocks.get(this.place.station) ?? []).some(([s0, s1, o0, o1]) => this.s > s0 - margin && this.s < s1 + margin && off > o0 - margin && off < o1 + margin);
+  }
+
+  /** Go along the platform to the nearest place with nothing in it, with a little room if there is any. */
+  #clear() {
+    const { use } = this.place.p, from = this.s;
+    for (const margin of [0.8, BODY]) for (let d = 0; d < 40; d += 0.5) for (const g of [1, -1]) {
+      this.s = MathUtils.clamp(from + d * g, use[0] + FENCE, use[1] - FENCE);
+      this.#settle(null);
+      if (!this.#inside(margin)) return;
+    }
+    this.s = from;
+    this.#settle(null);
   }
 
   /** Moves a wished place out of columns, benches, machines and stairs. @param {number[]} to (x, z) */

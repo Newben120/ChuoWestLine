@@ -36,11 +36,12 @@ const approach = (plan) => {
   return t;
 };
 const pending = all.map((plan) => ({ plan, at: plan.starts ? plan.since : plan.stops[0].arr - approach(plan) })).filter((p) => p.at >= t0 && p.at < t1).sort((a, b) => a.at - b.at);
-const tail = [];
+const tail = [], begun = new Set();
 for (let now = t0; now < t1 + 1500 && (now < t1 || running.length); now += STEP) {
   while (pending.length && pending[0].at <= now) {
     const { plan } = pending.shift();
-    if (plan.after && all.some((p) => p.run.no === plan.after) && now > t0 + 1500) continue;
+    if (plan.after && begun.has(plan.after)) continue;                   // the train that arrived goes on as this one
+    begun.add(plan.run.no);
     const s = start(plan);
     if (plan.starts) s.stand(0, now); else s.enter(now, 78);
     running.push(s);
@@ -52,7 +53,7 @@ for (let now = t0; now < t1 + 1500 && (now < t1 || running.length); now += STEP)
     running.splice(running.indexOf(s), 1);
     if (s.gone) tail.push(0);
     const next = over && s.plan.next && all.find((p) => p.run.no === s.plan.next);
-    if (next) { const f = start(next, s.consist); f.stand(0, now); running.push(f); }
+    if (next) { const f = start(next, s.consist); f.stand(0, now); running.push(f); begun.add(next.run.no); }
   }
   signals?.update(running, now);
   for (const s of running) if (s.held && s.phase === 'checking' || s.phase === 'running' && s.train.speed < 1 && s.train.going && s.train.u < s.signalWay?.on[s.given]?.u && s.train.u > s.signalWay.on[s.given].u - 60) { const k = `${s.run.no} ${s.signalWay.on[s.given].sig.id}`; waits.set(k, (waits.get(k) ?? 0) + STEP); }

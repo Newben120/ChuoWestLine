@@ -56,6 +56,10 @@
 | `data/route.json` | 線路。`tracks[]` の `id`、`kind` (main / side)、`length`、等間隔の `x, y, z`、本線の `cant` (mm、正 = 中津川へ向かって右のレールが高い)、`bridges`、`covered` (`[始, 終]`)、側線の `from`、`to` (`[つながる線路, その線路での距離, 向き]`) | `tools/build_route.py` |
 | `data/section.json` | 駅、ホーム、列車の通り道 (`paths`) | 手で書く |
 | `data/operation.json` | ブレーキ、加速、速度制限、乗務員 | 手で書く |
+| `data/signals.json` | 信号機、停止位置目標、標識、地上子。`given` を直し、`made` は道具が書く | `tools/build_signals.py` |
+| `data/catenary.json` | 架線柱と門形。`stands` はホームの上に立つ柱 | 手で書く |
+| `data/structures.json` | 駅や橋のセットの一覧。`station` を書くと仮のホームが消える。`from`/`to`、`openDeck`、`slabTrack` | 手で書く |
+| `public/sets/` | 駅、橋、線路際の物 | `blender/build_sets.py` → `tools/pack_sets.mjs` (`blender/SETS.md`) |
 | `public/world/` | 地面、地面の絵、建物、遠くの山 | `tools/build_terrain.py` |
 
 地図を取り直した時は、下り線の西端が動くと s がずれる。千種の駅の範囲が 733.8 から始まることを確かめる。
@@ -63,3 +67,12 @@
 ## コード
 - `src/line/` 線路、地面、ホームと橋。`src/train/` 編成の配置、運転士、列車の進行、乗務員の姿。`src/viewer/` 画面、視点、空、音。
 - 確認用のURL: `?view=out|cab|desk|window|side|top`、`&stop=駅の番号`、`&u=先頭の位置&v=速度`、`&still` で止める。
+
+## 点検
+- `node tools/check_day.mjs weekday 7:00 8:00` 列車の重なり、時刻とのずれ、信号での停車。1時間ずつ並べて走らせる。
+- `node tools/check_walk.mjs` ホームを端から端まで歩けるか、最初に立つ所に物がないか。
+- `node tools/poles.mjs 始 終` 架線柱の位置。`node tools/stops.mjs` 停止位置。
+
+## 軽さ
+- 見える距離で3段階に切り替える (45 m、250 m)。くり返す模様 (床、石積み、屋根の波、タイル) は形にせず `src/line/floor.js` で計算して描く。
+- 近くの列車1本だけを細かい車両で描く。草木の揺れも計算で動かし、形は増やさない。

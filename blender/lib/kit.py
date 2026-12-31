@@ -80,6 +80,17 @@ MATS = {
     'steel_brown': ((0.030, 0.021, 0.018), 0.1, 0.5),       # frames of name boards and timetables
     'membrane': ((0.80, 0.81, 0.79), 0.0, 0.8),
     'wall_tint': ((0.80, 0.80, 0.80), 0.0, 0.9),            # takes the colour of the wall it stands on
+    'paint_tint': ((0.80, 0.80, 0.80), 0.1, 0.28),          # takes the colour of the car
+    'leaf_card': ((1.0, 1.0, 1.0), 0.0, 0.8),               # wears public/parts/leaves.webp
+    'tree_card': ((1.0, 1.0, 1.0), 0.0, 0.8),               # wears public/parts/trees.webp
+    'bark': ((0.105, 0.080, 0.058), 0.0, 0.95),
+    'car_glass': ((0.018, 0.022, 0.024), 0.0, 0.06),
+    'tyre': ((0.022, 0.022, 0.022), 0.0, 0.85),
+    'wheel': ((0.42, 0.43, 0.44), 0.7, 0.35),
+    'lamp_clear': ((0.62, 0.64, 0.65), 0.2, 0.12),
+    'lamp_red': ((0.30, 0.008, 0.008), 0.0, 0.15),
+    'plate_white': ((0.72, 0.73, 0.71), 0.0, 0.5),
+    'plate_yellow': ((0.72, 0.50, 0.03), 0.0, 0.5),
     'sash_silver': ((0.47, 0.48, 0.48), 0.5, 0.45),
     'sash_dark': ((0.040, 0.033, 0.028), 0.2, 0.5),
     'sash_white': ((0.72, 0.72, 0.70), 0.0, 0.5),

@@ -1,4 +1,4 @@
-import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
+import { CanvasTexture, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
 
 // All surfaces are drawn here by rule; no photographs.
 
@@ -83,4 +83,25 @@ function canvas(w, h, draw, colorSpace = SRGBColorSpace) {
   c.height = h;
   draw(c.getContext('2d'), w, h);
   return finish(new CanvasTexture(c), colorSpace);
+}
+
+/** Reads a picture from public/. */
+export async function pixels(url) {
+  const bitmap = await createImageBitmap(await fetch(url).then((r) => r.blob()), { colorSpaceConversion: 'none' });
+  const c = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return x.getImageData(0, 0, c.width, c.height);
+}
+
+/** Cuts a grid of squares into the layers of one texture. */
+export function layers(image, size, across, count, colorSpace, edit) {
+  const data = new Uint8Array(size * size * 4 * count);
+  for (let k = 0; k < count; k++) for (let y = 0; y < size; y++) {
+    const from = ((Math.floor(k / across) * size + y) * image.width + (k % across) * size) * 4;
+    data.set(image.data.subarray(from, from + size * 4), (k * size + y) * size * 4);
+  }
+  edit?.(data);
+  return Object.assign(new DataArrayTexture(data, size, size, count), { colorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
 }

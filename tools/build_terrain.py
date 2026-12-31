@@ -1,9 +1,8 @@
-"""Builds public/world/: ground meshes, ground pictures, building footprints and the far terrain.
+"""Builds public/world/: ground meshes, water and the far terrain. tools/build_ground.py says afterwards what covers them.
 
 usage: python tools/build_terrain.py [cache folder, default research]
 """
 import glob
-import io
 import json
 import math
 import os
@@ -11,10 +10,10 @@ import re
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 from scipy.spatial import Delaunay, cKDTree
 from shapely import contains_xy, prepare
-from shapely.geometry import LineString, MultiPolygon, Polygon
+from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
 import geo
@@ -65,9 +64,7 @@ bed, everything = np.concatenate(bed), np.concatenate(everything)
 near_bed, near_track = cKDTree(bed[:, [0, 2]]), cKDTree(everything[:, [0, 2]])
 
 # ---- map features ----
-water, roads, buildings, lots = [], [], [], []
-WIDTH = {'3m未満': 2.4, '3m-5.5m未満': 4.4, '5.5m-13m未満': 8.0, '13m-19.5m未満': 15.0, '19.5m以上': 23.0}
-seen = set()
+water = []
 for x, y, t in net.tiles(os.path.join(CACHE, 'v16')):
     def polys(layer):
         v = t.get(layer)
@@ -76,33 +73,19 @@ for x, y, t in net.tiles(os.path.join(CACHE, 'v16')):
             for rings in ([g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'MultiPolygon' else []):
                 yield q['properties'], [[world(x, y, v['extent'], c) for c in r] for r in rings], rings[0], v['extent']
 
-    def lines(layer):
-        v = t.get(layer)
-        for q in (v['features'] if v else []):
-            g = q['geometry']
-            for line in ([g['coordinates']] if g['type'] == 'LineString' else g['coordinates'] if g['type'] == 'MultiLineString' else []):
-                yield q['properties'], [world(x, y, v['extent'], c) for c in line]
     for prop, rings, *_ in polys('WA'):
         p = Polygon(rings[0], rings[1:]).buffer(0)
         if p.area > 4:
             water.append(p)
-    for prop, line in lines('RdCL'):
-        roads.append((WIDTH.get(prop.get('vt_rnkwidth'), 4.4), prop['vt_code'], prop.get('vt_lvorder', 0), line))
-    for prop, rings, raw, extent in polys('BldA'):
-        # A building on the edge of a tile is cut there; the parts simply stand next to each other.
-        p = Polygon(rings[0]).buffer(0)
-        if p.geom_type != 'Polygon' or p.area < 12:
-            continue
-        buildings.append((prop['vt_code'], p))
 water = unary_union(water).buffer(0.05)
 prepare(water)
-print('roads', len(roads), 'buildings', len(buildings), 'water', round(water.area))
+print('water', round(water.area))
 
 # ---- points of the ground mesh ----
 pts = []
 x0, z0 = everything[:, 0].min() - REACH, everything[:, 2].min() - REACH
 x1, z1 = everything[:, 0].max() + REACH, everything[:, 2].max() + REACH
-for step, lo, hi in ((5, 0, 55), (15, 55, 210), (45, 210, REACH + 60)):
+for step, lo, hi in ((5, 0, 60), (12, 60, 220), (32, 220, REACH + 60)):
     gx, gz = np.meshgrid(np.arange(x0, x1, step), np.arange(z0, z1, step))
     g = np.stack([gx.ravel(), gz.ravel()], 1)
     d, _ = near_track.query(g, distance_upper_bound=hi)
@@ -117,6 +100,13 @@ for p in getattr(water, 'geoms', [water]):
             r = np.array(ring.segmentize(12).coords)
             b, _ = near_track.query(r)
             rim.append(r[(b < REACH) & (b > 5)])
+bank = water.buffer(1.8)
+for p in getattr(bank, 'geoms', [bank]):
+    for ring in [p.exterior, *p.interiors]:
+        if ring.length > 30:
+            r = np.array(ring.segmentize(12).coords)
+            b, _ = near_track.query(r)
+            rim.append(r[(b < REACH) & (b > 5)])
 pts.append(np.concatenate(rim))
 pts = np.concatenate(pts)
 _, k = np.unique(np.round(pts / 0.8), axis=0, return_index=True)
@@ -124,6 +114,40 @@ pts = pts[np.sort(k)]
 h = height(pts[:, 0], pts[:, 1])
 bad = np.isnan(h)
 h[bad] = h[~bad][cKDTree(pts[~bad]).query(pts[bad])[1]]
+# ---- water: a surface of its own at the level of the lowest ground near by; its bed lies deeper
+wx, wz = np.meshgrid(np.arange(x0, x1, 4), np.arange(z0, z1, 4))
+w = np.stack([wx.ravel(), wz.ravel()], 1)
+w = w[near_track.query(w, distance_upper_bound=REACH + 40)[0] < REACH + 40]
+w = w[contains_xy(bank, w[:, 0], w[:, 1])]
+wh = height(w[:, 0], w[:, 1])
+w, wh = w[~np.isnan(wh)], wh[~np.isnan(wh)]
+low = cKDTree(w)
+level = np.array([np.percentile(wh[k], 12) for k in low.query_ball_point(w, 16)])
+level = np.array([level[k].mean() for k in low.query_ball_point(w, 24)])
+flat = lambda q: level[low.query(q)[1]]
+wet = contains_xy(water.buffer(-0.3), pts[:, 0], pts[:, 1])
+shore = contains_xy(water.buffer(0.4), pts[:, 0], pts[:, 1]) & ~wet
+h[wet] = np.minimum(h[wet], flat(pts[wet])) - 0.9
+h[shore] = np.minimum(h[shore], flat(pts[shore]) + 0.3)
+sea, seatri, count = [], [], 0
+for p in getattr(water.buffer(0.7), 'geoms', [water]):
+    if near_track.query(np.array(p.exterior.coords))[0].min() > REACH:
+        continue
+    ring = np.concatenate([np.array(r.segmentize(14).coords)[:-1] for r in [p.exterior, *p.interiors]])
+    a0, b0, a1, b1 = p.bounds
+    gx, gz = np.meshgrid(np.arange(a0, a1, 14), np.arange(b0, b1, 14))
+    g = np.stack([gx.ravel(), gz.ravel()], 1)
+    g = g[contains_xy(p.buffer(-3), g[:, 0], g[:, 1])]
+    q = np.concatenate([ring, g])
+    if len(q) < 3:
+        continue
+    t = Delaunay(q).simplices
+    m = q[t].mean(1)
+    t = t[contains_xy(p, m[:, 0], m[:, 1])]
+    sea.append(q)
+    seatri.append(t + count)
+    count += len(q)
+sea, seatri = np.concatenate(sea), np.concatenate(seatri)
 # lay the bed under the tracks and run out to the surveyed ground
 b, i = near_bed.query(pts, distance_upper_bound=9)
 ok = np.isfinite(b)
@@ -141,12 +165,15 @@ tri, mid = tri[edge < 110], mid[edge < 110]
 e1, e2 = pts[tri[:, 1]] - pts[tri[:, 0]], pts[tri[:, 2]] - pts[tri[:, 0]]
 turn = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
 tri[turn > 0] = tri[turn > 0][:, ::-1]                       # x-z plane seen from above: counter-clockwise faces up
-wet = contains_xy(water, mid[:, 0], mid[:, 1])
+wet = np.zeros(len(tri), bool)
+q = [sea[seatri[:, k]] for k in range(3)]
+turn = (q[1][:, 0] - q[0][:, 0]) * (q[2][:, 1] - q[0][:, 1]) - (q[1][:, 1] - q[0][:, 1]) * (q[2][:, 0] - q[0][:, 0])
+seatri[turn > 0] = seatri[turn > 0][:, ::-1]
+tri = np.concatenate([tri, seatri + len(pts)])
+mid = np.concatenate([mid, sea[seatri].mean(1)])
+wet = np.concatenate([wet, np.ones(len(seatri), bool)])
+pts, h = np.concatenate([pts, sea]), np.concatenate([h, flat(sea)])
 print('ground points', len(pts), 'triangles', len(tri))
-
-# ---- the ground is coloured by the density of buildings ----
-centre = np.array([p.centroid.coords[0] for _, p in buildings])
-built = cKDTree(centre)
 
 chunks = {}
 for t, m, f in zip(tri, mid, wet):
@@ -163,17 +190,6 @@ def put(a):
     return at
 
 
-def shade(img, noise):
-    a = np.asarray(img).astype(np.float32)
-    return Image.fromarray(np.clip(a * (1 + noise[..., None]), 0, 255).astype(np.uint8))
-
-
-roadtree = [(LineString(l).bounds, wd, code, lv, l) for wd, code, lv, l in roads if len(l) > 1 and code not in (2704, 2714)]
-rng = np.random.default_rng(5)
-by_chunk = {}
-for n, (code, p) in enumerate(buildings):
-    by_chunk.setdefault((int(centre[n][0] // CHUNK), int(centre[n][1] // CHUNK)), []).append(n)
-pictures = bytearray()
 for (cx, cz), items in sorted(chunks.items()):
     ox, oz = cx * CHUNK, cz * CHUNK
     t = np.array([q[0] for q in items])
@@ -184,81 +200,12 @@ for (cx, cz), items in sorted(chunks.items()):
     ids, inv = np.unique(t, return_inverse=True)
     v = np.stack([(pts[ids, 0] - ox + PAD) * 100, (h[ids] + 50) * 100, (pts[ids, 1] - oz + PAD) * 100], 1)
     v = np.clip(np.round(v), 0, 65535).astype('<u2')
-    dist = float(near_track.query([[ox + CHUNK / 2, oz + CHUNK / 2]])[0][0])
-    # picture of the ground
-    size = 1024 if near_track.query(np.stack(np.meshgrid(np.linspace(ox, ox + CHUNK, 9), np.linspace(oz, oz + CHUNK, 9)), -1).reshape(-1, 2))[0].min() < 60 else 512
-    side = CHUNK + 2 * MARGIN
-    k = size / side
-    px, pz = ox - MARGIN, oz - MARGIN
-    gx, gz = np.meshgrid(px + (np.arange(64) + 0.5) * side / 64, pz + (np.arange(64) + 0.5) * side / 64)
-    near = built.query(np.stack([gx.ravel(), gz.ravel()], 1), k=4)[0]
-    town = np.clip((46 - near.mean(1)) / 26, 0, 1).reshape(64, 64)
-    town = np.asarray(Image.fromarray((town * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC)).astype(np.float32)[..., None] / 255
-    base = np.array([88, 106, 56]) * (1 - town) + np.array([142, 137, 123]) * town
-    coarse = np.asarray(Image.fromarray((rng.random((40, 40)) * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC)).astype(np.float32) / 255 - 0.5
-    img = shade(Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)), coarse * 0.16 + rng.normal(0, 0.03, (size, size)))
-    draw = ImageDraw.Draw(img)
-    here = [r for r in roadtree if r[0][0] < ox + CHUNK + 50 and r[0][2] > ox - 50 and r[0][1] < oz + CHUNK + 50 and r[0][3] > oz - 50 and r[3] == 0 and r[2] != 2703]
-    for grow, tone in ((2.0, (150, 147, 139)), (0.0, (97, 96, 93))):
-        for bounds, wd, code, lv, line in here:
-            if grow and wd < 8:
-                continue
-            q = [((a - px) * k, (b - pz) * k) for a, b in line]
-            ww = max(1, int(round((wd + grow) * k)))
-            c = (134, 129, 118) if code in (2711, 2721, 2731) else tone
-            draw.line(q, fill=c, width=ww, joint='curve')
-            for a, b in (q[0], q[-1]):
-                draw.ellipse([a - ww / 2, b - ww / 2, a + ww / 2, b + ww / 2], fill=c)
-    img = img.filter(ImageFilter.GaussianBlur(0.4))
-    out = io.BytesIO()
-    img.save(out, 'WEBP', quality=72, method=6)
-    shot = [len(pictures), out.tell()]
-    pictures += out.getvalue()
-    # footprints
-    rec, count = bytearray(), 0
-    for n in by_chunk.get((cx, cz), []):
-        code, p = buildings[n]
-        d = near_track.query(centre[n])[0]
-        if d > REACH or (d > 350 and p.area < 90) or (d > 180 and p.area < 35):
-            continue
-        ring = np.array(p.simplify(0.25).exterior.coords)[:-1]
-        if len(ring) > 60 or len(ring) < 3:
-            continue
-        if Polygon(ring).exterior.is_ccw:
-            ring = ring[::-1]
-        g = height(ring[:, 0], ring[:, 1])
-        if np.isnan(g).all():
-            continue
-        g = np.nanmin(g)
-        area = p.area
-        jitter = (hash((round(centre[n][0]), round(centre[n][1]))) % 1000) / 1000
-        if code == 3103:
-            tall = 62 + 20 * jitter
-        elif code == 3102:                                   # robust building of three storeys and more
-            tall = 9.6 + 3.1 * min(9, int((area / 95) ** 0.5 * (0.6 + 1.5 * jitter)))
-        elif code in (3111, 3112):                           # without walls: carports, canopies
-            tall = 3.0 if area < 120 else 4.6
-        else:
-            tall = 6.2 + 1.6 * jitter if area < 260 else 7.0 + 3 * jitter
-        over = False
-        if d < 60:
-            under = near_track.query_ball_point(centre[n], 60)
-            inside = [k for k in under if contains_xy(p, everything[k, 0], everything[k, 2])]
-            if code in (3111, 3112) and d < 9:              # roofs of platforms are made with the platforms
-                continue
-            if inside:                                       # station building or footbridge over the tracks
-                over, g, tall = True, max(everything[k, 1] for k in inside) + 5.8, 4.2
-        rec += np.array([len(ring), 4 if over else {3101: 0, 3102: 1, 3103: 2}.get(code, 3)], 'u1').tobytes()
-        rec += np.array([round((g + 50) * 100), round(tall * 100)], '<u2').tobytes()
-        rec += np.clip(np.round((ring - [ox - PAD, oz - PAD]) * 100), 0, 65535).astype('<u2').tobytes()
-        count += 1
     index.append({
         'c': [cx, cz], 'v': [put(v), len(v)], 'i': [put(inv.reshape(-1).astype('<u4' if len(v) > 65535 else '<u2')), int(t.size), dry * 3],
-        'p': shot, 'b': [put(np.frombuffer(bytes(rec), 'u1')), len(rec), count], 'y': [round(float(h[ids].min()), 1), round(float(h[ids].max()), 1)],
+        'y': [round(float(h[ids].min()), 1), round(float(h[ids].max()), 1)],
     })
 open(os.path.join(OUT, 'ground.bin'), 'wb').write(blob)
-open(os.path.join(OUT, 'pictures.bin'), 'wb').write(pictures)
-print('chunks', len(index), 'bin MB', round(len(blob) / 1e6, 2), 'pictures MB', round(len(pictures) / 1e6, 2), 'buildings', sum(c['b'][2] for c in index))
+print('chunks', len(index), 'bin MB', round(len(blob) / 1e6, 2))
 
 # ---- far terrain, one point every 180 m ----
 Z = 11

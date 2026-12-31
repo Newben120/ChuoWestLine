@@ -60,11 +60,11 @@ block = cells(X, Y, 10, 18, 3, 0.37)
 stone = line(Y, 18, 0.0016) + 0.8 * line(X + 0.037 * (np.floor(Y * 18) % 3), 10, 0.0012)
 sheet('siding', 2.73, -np.minimum(stone, 1) * 0.004 - line(Y, 6, 0.0022) * 0.006 + grain * 0.0004, (block - 0.5) * 0.16 - np.minimum(stone, 1) * 0.13 - line(Y, 6, 0.002) * 0.2 + dirt * 0.02, 1)
 rough = noise(1.4) * 0.6 + noise(3.2) * 0.4
-sheet('mortar', 2.4, rough * 0.0011, rough * 0.03 + dirt * 0.05 + noise(9, (0.5, 5)) * 0.025, 1)
+sheet('mortar', 2.4, rough * 0.0011, rough * 0.03 + dirt * 0.022 + noise(9, (0.5, 5)) * 0.012, 1)
 t = np.maximum(line(Y, 48, 0.0010), line(X, 24, 0.0010))                   # 95 x 45 mm tiles
 sheet('tile', 2.4, -t * 0.0022, (cells(X, Y, 24, 48, 5) - 0.5) * 0.15 - t * 0.12 + dirt * 0.02, 1)
 t = np.maximum(line(X, 5, 0.0016), line(Y, 1, 0.0018))                     # panels of 600 mm
-sheet('alc', 3.0, -t * 0.006 + grain * 0.0005, -t * 0.22 + (per(X, 5, 2) - 0.5) * 0.05 + dirt * 0.045 + noise(12, (0.4, 6)) * 0.03, 1)
+sheet('alc', 3.0, -t * 0.006 + grain * 0.0005, -t * 0.22 + (per(X, 5, 2) - 0.5) * 0.05 + dirt * 0.022 + noise(12, (0.4, 6)) * 0.016, 1)
 f = X * 20 % 1                                                             # ribs every 100 mm
 rib = np.clip(np.minimum(f, 1 - f) * 7 - 1.1, 0, 1)
 sheet('ribbed', 2.0, rib * 0.014, (rib - 0.6) * 0.10 + dirt * 0.035 + noise(5, (0.3, 9)) * 0.03, 1)
@@ -73,7 +73,7 @@ for a in (0.17, 0.5, 0.83):
     for b in (0.25, 0.75):
         hole = np.maximum(hole, np.exp(-(((X - a) ** 2 + (Y - b) ** 2) / 0.006 ** 2)))
 t = np.maximum(line(X, 2, 0.0014), line(Y, 1, 0.0016))
-sheet('concrete', 1.8, -hole * 0.012 - t * 0.003 + noise(2) * 0.0004, -hole * 0.4 - t * 0.12 + dirt * 0.06 + noise(14, (0.5, 5)) * 0.05 + noise(2) * 0.015, 1)
+sheet('concrete', 1.8, -hole * 0.012 - t * 0.003 + noise(2) * 0.0004, -hole * 0.4 - t * 0.12 + dirt * 0.03 + noise(14, (0.5, 5)) * 0.025 + noise(2) * 0.015, 1)
 b = per(X, 12, 8)
 sheet('board', 1.8, -line(X, 12, 0.0022) * 0.006 + noise(1.2, (0.4, 14)) * 0.0007, (b - 0.5) * 0.25 - line(X, 12, 0.002) * 0.4 + noise(1.2, (0.4, 14)) * 0.05, 1)
 shift = np.floor(Y * 28) % 2 * 0.5
@@ -101,6 +101,15 @@ u, v = X * n % 1, Y * m % 1
 half = 0
 wave = -np.cos(2 * np.pi * u) * 0.018
 sheet('tiles', 2.4, wave + (1 - v) * 0.020, (cells(X, Y, n, m, 14) - 0.5) * 0.34 - np.exp(-(v / 0.11) ** 2) * 0.40 - np.exp(-(np.minimum(u, 1 - u) / 0.07) ** 2) * 0.18, 0.9)
+
+# ---- walls of gardens
+shift = np.floor(Y * 10) % 2 * 0.5                                         # blocks of 390 x 190 mm
+t = np.maximum(line(Y, 10, 0.0030), line(X + shift / 5, 5, 0.0030))
+sheet('block', 2.0, -t * 0.006 + noise(1) * 0.0007, (cells(X + shift / 5, Y, 5, 10, 21) - 0.5) * 0.14 - t * 0.14 + dirt * 0.05 + noise(1) * 0.03, 1)
+leaves = np.zeros((N, N))
+for r, k in ((5, 1.0), (2.4, 0.7)):
+    leaves += noise(r) * k
+sheet('hedge', 1.6, leaves * 0.012, np.clip(leaves * 0.30, -0.62, 0.6), 1)
 
 names = list(SHEETS)
 rows = -(-len(names) // ACROSS)

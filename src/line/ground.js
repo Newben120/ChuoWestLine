@@ -1,46 +1,102 @@
-import { BufferAttribute, BufferGeometry, Color, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Texture, Vector3 } from 'three';
-import { mottle } from './textures.js';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, Vector3 } from 'three';
+import { layers, mottle, pixels } from './textures.js';
 
-// Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera.
+// Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera. Two small pictures of each
+// square say what covers it (tools/build_ground.py); asphalt, soil, grass and crops are drawn from public/world/soils.webp.
 
 const PICTURE = 1700;                    // squares closer than this wear their picture
 const SEA = -50;
 export class Ground {
-  constructor(base, manifest, bytes) {
+  constructor(base, manifest, bytes, soils) {
     this.base = base;
     this.manifest = manifest;
     this.bytes = bytes;
     this.group = new Group();
     this.group.name = 'ground';
     this.detail = mottle(256, 5);
+    this.soils = soils;
     this.water = new MeshStandardMaterial({ color: 0x4a5f58, roughness: 0.12, metalness: 0, envMapIntensity: 1.1 });
-    this.plain = this.#earth(null);
+    const one = (...rgb) => Object.assign(new DataTexture(new Uint8Array([...rgb, 255]), 1, 1), { needsUpdate: true });
+    this.plain = this.#earth([one(0, 90, 130), one(0, 0, 128)]);
     this.chunks = manifest.chunks.map((c) => this.#chunk(c));
     this.busy = 0;
   }
 
   static async load(base) {
-    const [manifest, bytes, far] = await Promise.all([
+    const [manifest, bytes, far, list, sheets] = await Promise.all([
       fetch(`${base}ground.json`).then((r) => r.json()),
       fetch(`${base}ground.bin`).then((r) => r.arrayBuffer()),
       fetch(`${base}far.bin`).then((r) => r.arrayBuffer()),
+      fetch(`${base}soils.json`).then((r) => r.json()),
+      pixels(`${base}soils.webp`),
     ]);
-    const ground = new Ground(base, manifest, bytes);
+    const soils = Object.assign(layers(sheets, list.size, list.across, list.sheets.length, SRGBColorSpace), { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
+    const ground = new Ground(base, manifest, bytes, soils);
     ground.#far(new Int16Array(far));
     return ground;
   }
 
-  /** Material of the ground: its picture, and spots of two sizes that keep it from looking blurred nearby. */
-  #earth(map) {
-    const m = new MeshStandardMaterial({ map, color: map ? 0xffffff : 0x8d9276, roughness: 0.97 });
+  /** Material of the ground of one square, from its two pictures of the cover. */
+  #earth(cover) {
+    const m = new MeshStandardMaterial({ roughness: 0.96 });
     m.onBeforeCompile = (shader) => {
-      shader.uniforms.spots = { value: this.detail };
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nuniform sampler2D spots;')
-        .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-          float spot = texture2D(spots, vPlace / 3.1).r * 0.55 + texture2D(spots, vPlace.yx / 17.0).r * 0.45;
-          diffuseColor.rgb *= 0.55 + 0.9 * spot;`);
+      Object.assign(shader.uniforms, { spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] } });
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;\nvCover = uv;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
+          varying vec2 vPlace;
+          varying vec2 vCover;
+          uniform sampler2D spots, coverA, coverB;
+          uniform sampler2DArray soils;
+          float earthRough = 0.96;
+          vec2 pdx, pdy;
+          vec3 soil(float layer, float side) {                               // two sizes laid over each other hide the repeat
+            vec3 a = textureGrad(soils, vec3(vPlace / side, layer), pdx / side, pdy / side).rgb;
+            float far = side * 5.0;
+            vec3 b = textureGrad(soils, vec3(vPlace.yx / far, layer), pdx.yx / far, pdy.yx / far).rgb;
+            float k = clamp(length(pdx + pdy) * 0.9, 0.18, 0.55);
+            return mix(a, b, k);
+          }`)
+        .replace('#include <map_fragment>', /* glsl */ `{
+          pdx = dFdx(vPlace);
+          pdy = dFdy(vPlace);
+          vec4 a = texture2D(coverA, vCover), b = texture2D(coverB, vCover);
+          float spot = texture2D(spots, vPlace / 3.2).r - 0.5, broad = texture2D(spots, vPlace.yx / 25.0).r - 0.5;
+          float edge = (a.r - 0.502) * 6.05 + spot * 0.05;
+          float px = max(length(vec2(dFdx(edge), dFdy(edge))), 0.03);
+          float road = clamp(edge / px + 0.5, 0.0, 1.0);
+          float tone = clamp(0.55 + b.b * 0.9, 0.6, 1.5);
+          vec3 c = vec3(0.0);
+          if (road < 1.0) {
+            float hard = a.b + spot * 0.16 + broad * 0.12;
+            float gravel = smoothstep(0.26, 0.42, hard), paved = smoothstep(0.62, 0.74, hard);
+            float plants = smoothstep(0.34, 0.58, a.g + spot * 0.42);
+            float rice = smoothstep(0.4, 0.6, b.r), crop = smoothstep(0.4, 0.6, b.g);
+            if (gravel < 1.0) c = soil(3.0, 2.5);
+            if (gravel > 0.0 && paved < 1.0) c = mix(c, soil(2.0, 1.6), gravel);
+            if (paved > 0.0) {
+              float bitumen = smoothstep(-0.02, 0.05, broad + (0.5 - b.b) * 0.7);
+              vec3 yard = vec3(0.0);
+              if (bitumen < 1.0) yard = soil(1.0, 4.0);
+              if (bitumen > 0.0) yard = mix(yard, soil(0.0, 2.0) * 1.25, bitumen);
+              c = mix(c, yard, paved);
+            }
+            if (plants > 0.0) c = mix(c, mix(soil(4.0, 2.0), soil(5.0, 3.2), smoothstep(-0.1, 0.1, broad)) * (1.0 + broad * 0.5), plants);
+            if (rice > 0.0) { c = mix(c, soil(6.0, 2.5), rice); earthRough = mix(earthRough, 0.55, rice); }
+            if (crop > 0.0) c = mix(c, soil(7.0, 2.5) * (0.9 + broad), crop);
+            c *= tone;
+            c *= 1.0 - 0.25 * smoothstep(-0.12, 0.0, edge);                    // the kerb's shadow
+          }
+          if (road > 0.0) {
+            vec3 lane = soil(0.0, 2.0) * (0.92 + 0.5 * broad) * mix(1.0, tone, 0.4);
+            float gutter = 1.0 - smoothstep(0.34, 0.34 + px, edge);
+            lane = mix(lane, soil(1.0, 4.0) * 0.82, gutter);
+            lane *= 1.0 - 0.3 * exp(-pow((edge - 0.36) / max(0.03, px), 2.0)) ;
+            c = mix(c, lane, road);
+          }
+          diffuseColor.rgb = c;
+        }`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = earthRough;');
     };
     m.customProgramCacheKey = () => 'earth';
     return m;
@@ -110,12 +166,16 @@ export class Ground {
     this.busy += 1;
     c.picture = 'loading';
     try {
-      this.pictures ??= fetch(`${this.base}pictures.bin`).then((r) => r.arrayBuffer());
-      const bytes = new Uint8Array(await this.pictures, ...c.p);
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
-      const t = Object.assign(new Texture(bitmap), { flipY: false, colorSpace: SRGBColorSpace, anisotropy: 8, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, needsUpdate: true });
-      t.onUpdate = () => bitmap.close();
-      c.picture = this.#earth(t);
+      this.pictures ??= fetch(`${this.base}cover.bin`).then((r) => r.arrayBuffer());
+      const all = await this.pictures;
+      const cover = await Promise.all(c.p.map(async ([at, size]) => {
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(all, at, size)], { type: 'image/webp' }), { colorSpaceConversion: 'none' });
+        const t = Object.assign(new Texture(bitmap), { flipY: false, colorSpace: NoColorSpace, anisotropy: 8, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, needsUpdate: true });
+        t.onUpdate = () => bitmap.close();
+        return t;
+      }));
+      c.picture = this.#earth(cover);
+      c.picture.cover = cover;
       c.mesh.material = [c.picture, this.water];
     } catch (error) {
       console.warn(error);
@@ -167,7 +227,7 @@ export class Ground {
         if (this.busy < 6) this.#dress(c);
       } else if (d > PICTURE * 1.35 && c.picture?.isMaterial) {
         c.mesh.material = [this.plain, this.water];
-        c.picture.map.dispose();
+        c.picture.cover.forEach((t) => t.dispose());
         c.picture.dispose();
         c.picture = null;
       }

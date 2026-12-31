@@ -1,27 +1,8 @@
-import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three';
+import { MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three';
+import { layers, pixels } from '../textures.js';
 
 // One material for every wall and roof of the town: boards, plaster, tiles and sheets from public/world/surfaces.webp
 // (tools/build_surfaces.py), windows and doors from public/parts/fronts_*.webp (blender/build_fronts.py) in the fields the plan gives.
-
-async function pixels(url) {
-  const bitmap = await createImageBitmap(await fetch(url).then((r) => r.blob()), { colorSpaceConversion: 'none' });
-  const c = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
-  const x = c.getContext('2d', { willReadFrequently: true });
-  x.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return x.getImageData(0, 0, c.width, c.height);
-}
-
-/** Cuts a grid of squares into the layers of one texture. */
-function layers(image, size, across, count, colorSpace, edit) {
-  const data = new Uint8Array(size * size * 4 * count);
-  for (let k = 0; k < count; k++) for (let y = 0; y < size; y++) {
-    const from = ((Math.floor(k / across) * size + y) * image.width + (k % across) * size) * 4;
-    data.set(image.data.subarray(from, from + size * 4), (k * size + y) * size * 4);
-  }
-  edit?.(data);
-  return Object.assign(new DataArrayTexture(data, size, size, count), { colorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
-}
 
 export async function loadLooks(base) {
   const json = (f) => fetch(`${base}${f}`).then((r) => r.json());

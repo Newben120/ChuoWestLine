@@ -1,4 +1,5 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Vector2, Vector4 } from 'three';
+import { forgetImage } from './lean.js';
 
 // Shade drawn onto the ground when a square is loaded: the shadows houses and trees throw where the moving shadow map does not
 // reach (red), and the dim foot of every wall and tree (green). It costs nothing while the picture runs.
@@ -11,10 +12,8 @@ const fall = new Vector2(0.33, -0.3);                                      // wh
 /** @param {Vector3} toSun */
 export function setSun(toSun) { fall.set(-toSun.x / toSun.y, -toSun.z / toSun.y); }
 
-const SIZE = 512;
-
-/** @param {number[]} c square @param {{chunk: number, margin: number}} place @param {(cx: number, cz: number) => {houses: object[], trees: number[][]}} things houses in metres from the corner of their square, trees in the frame of the line */
-export function drawShade(c, { chunk, margin }, things) {
+/** @param {number[]} c square @param {{chunk: number, margin: number}} place @param {(cx: number, cz: number) => {houses: object[], trees: number[][]}} things houses in metres from the corner of their square, trees in the frame of the line @param {number} SIZE pixels */
+export function drawShade(c, { chunk, margin }, things, SIZE) {
   const canvas = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE }), x = canvas.getContext('2d');
   const side = chunk + 2 * margin, k = SIZE / side;
   x.fillStyle = '#ffffff';
@@ -59,5 +58,5 @@ export function drawShade(c, { chunk, margin }, things) {
       disc(p, q, r * 0.5, 'rgba(255,0,255,0.2)');
     }
   }
-  return Object.assign(new CanvasTexture(canvas), { flipY: false, colorSpace: NoColorSpace, anisotropy: 4, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter });
+  return Object.assign(new CanvasTexture(canvas), { flipY: false, colorSpace: NoColorSpace, anisotropy: 4, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, onUpdate: forgetImage });
 }

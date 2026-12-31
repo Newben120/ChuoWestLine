@@ -1,6 +1,6 @@
 import { Group, Vector3 } from 'three';
-import { DisplaySet } from '../../vendor/k20/vehicle/index.js';
 import { Consist } from './consist.js';
+import { Plates } from './plates.js';
 import { Service } from './service.js';
 import { weld } from './weld.js';
 
@@ -46,6 +46,7 @@ export class Hero {
       });
     }
     this.far.forEach((c) => { c.root.visible = false; if (c.signs.length) c.show(signs, SIDE_SIGN[c.index]); });
+    this.signs = signs;
     this.unit = unit;
     this.service = service;
     unit.body = this;
@@ -131,6 +132,7 @@ class LightBody {
   }
 
   wear(unit, service, displays) {
+    this.signs = displays;
     this.unit = unit;
     unit.body = this;
     const { cars } = service.consist;
@@ -265,13 +267,17 @@ export class Fleet {
     const { type, to } = shown(run);
     const key = `${type}/${to}`;
     if (!this.signs.has(key)) {
-      const set = new DisplaySet(this.displays);
-      set.setServiceType(type, { animate: false });
-      if (to) set.setDestination(to, { animate: false });
-      set.setBacklight(DISPLAY);
-      this.signs.set(key, set);
+      this.#clearSigns();
+      this.signs.set(key, new Plates(this.displays, type, to, DISPLAY));
     }
     return this.signs.get(key);
+  }
+
+  /** Signs of trains that are gone. */
+  #clearSigns() {
+    if (this.signs.size < 5) return;
+    const used = new Set(this.services.flatMap((s) => s.consist.units.map((u) => u.body?.signs)));
+    for (const [key, set] of this.signs) if (!used.has(set)) { set.dispose(); this.signs.delete(key); }
   }
 
   /** @param {Vector3} eye on the line @param {{service: Service, index: number} | null} ride car that has to be the full model */

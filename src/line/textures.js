@@ -1,4 +1,5 @@
 import { CanvasTexture, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three';
+import { forgetImage } from './lean.js';
 
 // All surfaces are drawn here by rule; no photographs.
 
@@ -14,7 +15,7 @@ export function random(seed) {
 }
 
 function finish(t, colorSpace) {
-  return Object.assign(t, { colorSpace, wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
+  return Object.assign(t, { colorSpace, wrapS: RepeatWrapping, wrapT: RepeatWrapping, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true, onUpdate: forgetImage });
 }
 
 /** Broken stone: nearest-stone pattern with a height for each, returned as colour and normal picture. */
@@ -82,7 +83,7 @@ function canvas(w, h, draw, colorSpace = SRGBColorSpace) {
   c.width = w;
   c.height = h;
   draw(c.getContext('2d'), w, h);
-  return finish(new CanvasTexture(c), colorSpace);
+  return Object.assign(finish(new CanvasTexture(c), colorSpace), { onUpdate: forgetImage });
 }
 
 /** Reads a picture from public/. */

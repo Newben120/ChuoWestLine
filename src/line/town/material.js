@@ -1,4 +1,5 @@
 import { MeshDepthMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three';
+import { stack } from '../lean.js';
 import { layers, pixels } from '../textures.js';
 import { wind, WIND_HEAD, WIND_MOVE } from '../wind.js';
 
@@ -7,16 +8,17 @@ import { wind, WIND_HEAD, WIND_MOVE } from '../wind.js';
 
 export async function loadLooks(base) {
   const json = (f) => fetch(`${base}${f}`).then((r) => r.json());
-  const [fronts, surfaces, colour, mask, sheets] = await Promise.all([json('parts/fronts.json'), json('world/surfaces.json'), pixels(`${base}parts/fronts_colour.webp`), pixels(`${base}parts/fronts_mask.webp`), pixels(`${base}world/surfaces.webp`)]);
-  for (let i = 3; i < colour.data.length; i += 4) colour.data[i] = mask.data[i - 3];               // how much of the wall is covered
+  const [fronts, surfaces, ...packed] = await Promise.all([json('parts/fronts.json'), json('world/surfaces.json'), stack('parts/fronts_colour', true), stack('parts/fronts_mask'), stack('world/surfaces')]);
+  const [colour, mask, sheets] = packed[0] ? packed : await Promise.all([pixels(`${base}parts/fronts_colour.webp`), pixels(`${base}parts/fronts_mask.webp`), pixels(`${base}world/surfaces.webp`)]);
+  if (!packed[0]) for (let i = 3; i < colour.data.length; i += 4) colour.data[i] = mask.data[i - 3];               // how much of the wall is covered
   const wrap = { wrapS: RepeatWrapping, wrapT: RepeatWrapping };
   return {
     fronts: fronts.fronts, sheets: surfaces.sheets,
     uniforms: {
-      frontColour: { value: layers(colour, fronts.size, fronts.across, fronts.fronts.length, SRGBColorSpace) },
-      frontMask: { value: layers(mask, fronts.size, fronts.across, fronts.fronts.length, NoColorSpace) },
+      frontColour: { value: packed[0] ?? layers(colour, fronts.size, fronts.across, fronts.fronts.length, SRGBColorSpace) },
+      frontMask: { value: packed[1] ?? layers(mask, fronts.size, fronts.across, fronts.fronts.length, NoColorSpace) },
       frontInfo: { value: fronts.fronts.map((f) => new Vector4(f.span, f.joins, 0, 0)) },
-      surfaces: { value: Object.assign(layers(sheets, surfaces.size, surfaces.across, surfaces.sheets.length, NoColorSpace), wrap) },
+      surfaces: { value: Object.assign(packed[2] ?? layers(sheets, surfaces.size, surfaces.across, surfaces.sheets.length, NoColorSpace), wrap) },
       sheetSide: { value: surfaces.sheets.map((s) => s.metres) },
     },
   };

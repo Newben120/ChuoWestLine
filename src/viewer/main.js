@@ -16,6 +16,7 @@ import { Ground } from '../line/ground.js';
 import { Town } from '../line/town.js';
 import { Yards } from '../line/yards.js';
 import { blow, wind } from '../line/wind.js';
+import { forgetImage, forgetShapes, lean, restSigns } from '../line/lean.js';
 import { Line } from '../line/line.js';
 import { Parts } from '../line/parts.js';
 import { Catenary } from '../line/catenary.js';
@@ -107,21 +108,25 @@ class App {
 
   async load() {
     const progress = (v) => { $('load').querySelector('progress').value = v; };
+    forgetShapes();
+    await lean(this.renderer, BASE, this.coarse || query.has('astc'));
     const [{ formation, errors }, ground, parts, scenery, town, ...stocks] = await Promise.all([
       loadFormation({
         formation: formationData, displays, dimensions, interior, lampLights: false, resolveUrl: (def) => `${BASE}k20/${def.id}.glb`,
         onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
       }),
-      Ground.load(`${BASE}world/`),
+      Ground.load(`${BASE}world/`, this.coarse),
       Parts.load(`${BASE}parts/`, ['track', 'catenary']),
-      Scenery.load(`${BASE}sets/`),
+      Scenery.load(`${BASE}sets/`, this.coarse),
       Town.load(BASE, this.coarse),
       Stock.load(`${BASE}trains/`, 'k20'),
       Stock.load(`${BASE}trains/`, 'a4'),
     ]);
     if (errors.length) console.warn(...errors);
     this.formation = formation;
+    restSigns(formation.displays);
     this.ground = ground;
+    ground.send = (t) => this.renderer.initTexture(t);
     this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks, this.line.slabs);
     this.scenery = scenery;
     this.town = town;
@@ -276,6 +281,7 @@ class App {
       this.saloons.set(car.id, loadSaloon(car, { base: `${BASE}k20/`, rooms }).then((s) => {
         shadowsOfLargeParts(s.root, Infinity);
         car.setSaloon(s);
+        for (const { texture } of Object.values(s.pictures.tiles)) texture.onUpdate = forgetImage;
         s.setLevel(INSIDE);
         s.setLamps(true);
         s.setCabBoost(CAB_BOOST);

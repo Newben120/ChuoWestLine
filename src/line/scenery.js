@@ -6,17 +6,17 @@ import { finishes } from './finish.js';
 // Stations, bridges and other sets built by blender/sets, loaded when the visitor comes near and shown cell by cell in the
 // level that fits the distance.
 
-const LOAD = 3600, DROP = 5000;
 const KEEP = 1.12;                       // a level is given up a little later than it is taken
 
 export class Scenery {
-  static async load(base) {
+  static async load(base, coarse) {
     const list = await fetch(`${base}index.json`).then((r) => r.json());
-    return new Scenery(base, list);
+    return new Scenery(base, list, coarse ? [2000, 2700] : [3600, 5000]);
   }
 
-  constructor(base, list) {
-    this.base = base;
+  /** @param {number[]} reach metres to the middle of a set within which it is fetched, and beyond which it is given up */
+  constructor(base, list, reach) {
+    Object.assign(this, { base, reach });
     this.group = new Group();
     this.group.name = 'sets';
     this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -79,10 +79,10 @@ export class Scenery {
     for (const set of this.sets) {
       const d = set.at.distanceTo(eye);
       if (!set.cells) {
-        if (d < LOAD && !set.failed) this.#fetch(set);
+        if (d < this.reach[0] && !set.failed) this.#fetch(set);
         continue;
       }
-      if (d > DROP && set.node) {
+      if (d > this.reach[1] && set.node) {
         set.node.traverse((o) => o.geometry?.dispose());
         set.own.forEach((m) => { m.map.dispose(); m.dispose(); });
         set.node.removeFromParent();

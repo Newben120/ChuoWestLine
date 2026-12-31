@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, Vector3 } from 'three';
+import { keep, stack } from './lean.js';
 import { leavesOpenings } from './pits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawShade, light } from './shade.js';
@@ -11,6 +12,7 @@ import { GUST, wind } from './wind.js';
 const PICTURE = 1700;                    // squares closer than this wear their picture
 const FULL = 900;                        // farther off the ground is drawn with few points
 const SEA = -50;
+const SHADE = 512, LEAST = 192;          // pixels: the picture of the shade of a square, and the smallest picture of its cover
 export class Ground {
   constructor(base, manifest, bytes, soils) {
     this.base = base;
@@ -29,16 +31,17 @@ export class Ground {
     this.busy = 0;
   }
 
-  static async load(base) {
+  static async load(base, coarse) {
     const [manifest, bytes, far, list, sheets] = await Promise.all([
       fetch(`${base}ground.json`).then((r) => r.json()),
       fetch(`${base}ground.bin`).then((r) => r.arrayBuffer()),
       fetch(`${base}far.bin`).then((r) => r.arrayBuffer()),
       fetch(`${base}soils.json`).then((r) => r.json()),
-      pixels(`${base}soils.webp`),
+      stack('world/soils', true).then((t) => t ?? pixels(`${base}soils.webp`)),
     ]);
-    const soils = Object.assign(layers(sheets, list.size, list.across, list.sheets.length, SRGBColorSpace), { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
+    const soils = sheets.isTexture ? sheets : Object.assign(layers(sheets, list.size, list.across, list.sheets.length, SRGBColorSpace), { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
     const ground = new Ground(base, manifest, bytes, soils);
+    ground.steps = coarse ? [250, 700] : [700, Infinity];                    // from here on the pictures of the cover are half and a quarter as wide
     ground.#far(new Int16Array(far));
     return ground;
   }
@@ -167,6 +170,7 @@ export class Ground {
     g.setAttribute('uv', new BufferAttribute(uv, 2));
     g.setIndex(new BufferAttribute(index, 1));
     g.computeVertexNormals();
+    keep(g, ['position', 'index']);
     g.clearGroups();
     g.addGroup(0, c.i[2], 0);
     if (c.i[1] > c.i[2]) g.addGroup(c.i[2], c.i[1] - c.i[2], 1);
@@ -208,29 +212,50 @@ export class Ground {
     this.group.add(mesh);
   }
 
-  async #dress(c) {
+  /** Fineness of the pictures of a square: 0 = full, 1 = half, 2 = a quarter. */
+  #fineness(c, eye, slack = 1) {
+    const off = Math.max(Math.abs(c.centre.x - eye.x), Math.abs(c.centre.z - eye.z)) - this.manifest.chunk / 2;
+    return this.steps.filter((d) => off > d * slack).length;
+  }
+
+  #strip(c) {
+    c.picture.cover.forEach((t) => t.dispose());
+    c.picture.dispose();
+    c.picture = null;
+  }
+
+  async #dress(c, step) {
     this.busy += 1;
-    c.picture = 'loading';
+    c.waiting = true;
     try {
       const file = Math.floor(c.c[0] / 4);
       if (!this.covers.has(file)) this.covers.set(file, fetch(`${this.base}cover/${file}.bin`).then((r) => { if (!r.ok) throw new Error(`cover ${file}: ${r.status}`); return r.arrayBuffer(); }));
       const all = await this.covers.get(file);
       const bitmaps = await Promise.all(c.p.map(([at, size]) => createImageBitmap(new Blob([new Uint8Array(all, at, size)], { type: 'image/webp' }), { colorSpaceConversion: 'none' })));
-      c.sample ??= this.#sample(bitmaps[0], bitmaps[1]);
+      if (step) for (const [i, whole] of bitmaps.entries()) {
+        const n = Math.max(LEAST, whole.width >> step);
+        if (n >= whole.width) continue;
+        bitmaps[i] = await createImageBitmap(whole, { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' });
+        whole.close();
+      }
+      if (step < 2) c.sample ??= this.#sample(bitmaps[0], bitmaps[1]);
       const cover = bitmaps.map((bitmap) => {
         const t = Object.assign(new Texture(bitmap), { flipY: false, colorSpace: NoColorSpace, anisotropy: 8, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, needsUpdate: true });
         t.onUpdate = () => bitmap.close();
         return t;
       });
-      cover.push(drawShade(c.c, this.manifest, this.things));
+      cover.push(drawShade(c.c, this.manifest, this.things, SHADE >> step));
+      cover.forEach((t) => this.send?.(t));
+      if (c.picture) this.#strip(c);
       c.picture = this.#earth(cover);
+      c.step = step;
       c.picture.cover = cover;
       c.mesh.material = [c.picture, this.water];
     } catch (error) {
       console.warn(error);
-      c.picture = null;
       this.covers.delete(Math.floor(c.c[0] / 4));
     }
+    c.waiting = false;
     this.busy -= 1;
   }
 
@@ -294,6 +319,7 @@ export class Ground {
     g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
     g.setIndex(out);
     g.computeVertexNormals();
+    keep(g, ['position', 'normal', 'uv', 'index']);
     groups.forEach((q) => g.addGroup(...q));
     const mesh = new Mesh(g, c.mesh.material);
     mesh.receiveShadow = false;
@@ -380,14 +406,17 @@ export class Ground {
       if (far) c.coarse ??= this.#coarse(c);
       c.mesh.visible = !far;
       if (c.coarse) { c.coarse.visible = far; c.coarse.material = c.mesh.material; }
-      if (d < PICTURE && !c.picture) {
-        complete = false;
-        if (this.busy < 6) this.#dress(c);
-      } else if (d > PICTURE * 1.35 && c.picture?.isMaterial) {
+      if (c.waiting) continue;
+      if (d < PICTURE) {
+        const step = this.#fineness(c, eye);
+        if (!c.picture || step < c.step || this.#fineness(c, eye, 1.4) > c.step) {
+          if (!c.picture || step < c.step) complete = false;
+          if (this.busy < 4) this.#dress(c, step);
+        }
+      } else if (d > PICTURE * 1.35 && c.picture) {
         c.mesh.material = [this.plain, this.water];
-        c.picture.cover.forEach((t) => t.dispose());
-        c.picture.dispose();
-        c.picture = null;
+        this.#strip(c);
+        c.sample = null;
       }
     }
     this.settled = !list.some(([d, c]) => d < 420 && !c.sample);

@@ -1,4 +1,5 @@
 import { BatchedMesh, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, RedFormat, SRGBColorSpace, Vector3 } from 'three';
+import { forgetImage } from './lean.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { random } from './textures.js';
@@ -118,7 +119,9 @@ export class Yards {
     const c = Object.assign(document.createElement('canvas'), { width: leaves.width, height: leaves.height * 2 }), x = c.getContext('2d');
     x.drawImage(leaves, 0, 0);
     x.drawImage(trees, 0, leaves.height, leaves.width, leaves.height);
-    const map = Object.assign(new CanvasTexture(c), { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: 4 });
+    const map = Object.assign(new CanvasTexture(c), { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: 4, onUpdate: forgetImage });
+    leaves.close();
+    trees.close();
     for (const g of soft.values()) {                                       // full height, leaf or wood
       g.computeBoundingBox();
       const n = g.attributes.position.count, sway = new Float32Array(n * 2);

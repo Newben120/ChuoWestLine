@@ -1,4 +1,4 @@
-import { BatchedMesh, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
+import { BatchedMesh, Box3, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Sphere, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { left } from './track.js';
 import { random } from './textures.js';
@@ -70,6 +70,7 @@ export function sweep(secs, line, { sharp = true, paint, tile = 1, rows } = {}) 
   return g;
 }
 
+const EDGE = new Vector3();
 const shift = (line, x) => line.map(([a, b]) => [a + x, b]);
 
 /** Matrix of a section: x to the left, y up, z along the track. */
@@ -181,7 +182,11 @@ export class Rails {
     this.near = [];
     this.cells = new Map();
     for (const t of tracks) {
-      for (let a = 0; a < t.length - 1; a += PIECE) this.#far(t, a, Math.min(a + PIECE, t.length));
+      for (let a = 0; a < t.length - 1; a += PIECE) {
+        const b = Math.min(a + PIECE, t.length), cell = this.#cell(t.at((a + b) / 2));
+        cell.pieces.push([t, a, b]);
+        for (const s of [a, (a + b) / 2, b]) { const { x, y, z } = t.at(s); cell.box.expandByPoint(EDGE.set(x, y, z)); }
+      }
       const n = Math.max(1, Math.round(t.length / NEAR));
       for (let i = 0; i < n; i++) {
         const a = t.length * i / n, b = t.length * (i + 1) / n;
@@ -190,38 +195,41 @@ export class Rails {
       }
     }
     for (const t of turnouts) {
-      const cell = this.#cell(t.host.at(t.rows[0].s));
-      const g = this.turnouts.fixed(t, cell.origin);
-      cell.parts.head.push(g.head);
-      cell.parts.rust.push(g.rust);
+      this.#cell(t.host.at(t.rows[0].s)).turnouts.push(t);
     }
     for (const c of this.cells.values()) {
-      const join = (all) => {
-        const node = new Group();
-        node.position.copy(c.origin);
-        for (const [name, parts] of Object.entries(all)) {
-          if (!parts.length) continue;
-          const mesh = new Mesh(mergeGeometries(parts), this.materials[name]);
-          parts.forEach((g) => g.dispose());
-          mesh.receiveShadow = true;
-          mesh.geometry.computeBoundingSphere();
-          node.add(mesh);
-        }
-        this.group.add(node);
-        return node;
-      };
-      c.node = join(c.parts);
-      c.thin = join(c.thin);
-      const { center, radius } = c.node.children[0].geometry.boundingSphere;
-      c.middle = center.clone().add(c.origin);
-      c.radius = radius;
-      delete c.parts;
+      const ball = c.box.expandByScalar(4).getBoundingSphere(new Sphere());
+      c.middle = ball.center;
+      c.radius = ball.radius;
     }
+  }
+
+  /** The tracks of a square, near or thin. They are made when they come into sight and given up behind. */
+  #build(c, thin) {
+    const parts = { ballast: [], head: [], rust: [] };
+    for (const p of c.pieces) this.#far(...p, c.origin, parts, thin);
+    if (!thin) for (const t of c.turnouts) {
+      const g = this.turnouts.fixed(t, c.origin);
+      parts.head.push(g.head);
+      parts.rust.push(g.rust);
+    }
+    const node = new Group();
+    node.position.copy(c.origin);
+    for (const [name, list] of Object.entries(parts)) {
+      if (!list.length) continue;
+      const mesh = new Mesh(mergeGeometries(list), this.materials[name]);
+      list.forEach((g) => g.dispose());
+      mesh.receiveShadow = true;
+      mesh.geometry.computeBoundingSphere();
+      node.add(mesh);
+    }
+    this.group.add(node);
+    return node;
   }
 
   #cell(m) {
     const key = `${Math.floor(m.x / CELL)}_${Math.floor(m.z / CELL)}`;
-    if (!this.cells.has(key)) this.cells.set(key, { origin: new Vector3(m.x, m.y, m.z), parts: { ballast: [], head: [], rust: [] }, thin: { ballast: [], head: [] } });
+    if (!this.cells.has(key)) this.cells.set(key, { origin: new Vector3(m.x, m.y, m.z), pieces: [], turnouts: [], box: new Box3(), node: null, thin: null });
     return this.cells.get(key);
   }
 
@@ -230,8 +238,7 @@ export class Rails {
     return without([a, b], this.gaps.get(t)?.[kind] ?? []);
   }
 
-  #far(t, a, b) {
-    const { origin, parts, thin } = this.#cell(t.at((a + b) / 2));
+  #far(t, a, b, origin, parts, thin) {
     const some = (list) => list.filter((_, i) => i % 5 === 0 || i === list.length - 1), half_ = (list) => list.filter((_, i) => i % 2 === 0);
     const step = t.kind === 'main' ? 4 : 5;
     const add = (geometry, name) => parts[name].push(geometry);
@@ -264,15 +271,14 @@ export class Rails {
         const rusty = k > 1 && k < 7;
         return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
       };
-      add(sweep(secs, wide, { sharp: false, tile: TILE, rows, paint }), 'ballast');
-      thin.ballast.push(sweep(some(secs), half_(wide), { sharp: false, tile: TILE, rows: some(rows).map(half_), paint: (k, d) => paint(k * 2, d) }));
+      add(thin ? sweep(some(secs), half_(wide), { sharp: false, tile: TILE, rows: some(rows).map(half_), paint: (k, d) => paint(k * 2, d) }) : sweep(secs, wide, { sharp: false, tile: TILE, rows, paint }), 'ballast');
     }
     const { x } = this.kinds[t.kind];
     const { half: h, flat, thick } = HEAD;
     for (const k of [1, -1]) for (const [from, to] of this.#runs(t, k, a, b)) {
       const secs = sections(t, from, to, step, origin);
-      add(sweep(secs, shift([[flat, 0], [-flat, 0]], k * x)), 'head');
-      thin.head.push(sweep(some(secs), shift([[flat, 0], [-flat, 0]], k * x)));
+      add(sweep(thin ? some(secs) : secs, shift([[flat, 0], [-flat, 0]], k * x)), 'head');
+      if (thin) continue;
       add(sweep(secs, shift([[-flat, 0], [-h, -0.006], [-h, -thick]], k * x)), 'rust');
       add(sweep(secs, shift([[h, -thick], [h, -0.006], [flat, 0]], k * x)), 'rust');
     }
@@ -353,8 +359,18 @@ export class Rails {
     this.#fine(eye);
     for (const c of this.cells.values()) {
       const d = Math.hypot(c.middle.x - eye.x, c.middle.z - eye.z) - c.radius;
-      c.node.visible = d < PLAIN;
-      c.thin.visible = d >= PLAIN && d < SIGHT;
+      const plain = d >= PLAIN;
+      if (d < (plain ? SIGHT : PLAIN)) {
+        const k = plain ? 'thin' : 'node';
+        if (!c[k] && (budget > 0 || d < 80)) { c[k] = this.#build(c, plain); budget -= plain ? 0.5 : 1; }
+      }
+      if (c.node) c.node.visible = !plain || (!c.thin && d < SIGHT);
+      if (c.thin) c.thin.visible = d < SIGHT && !c.node?.visible;
+      for (const [k, limit] of [['node', PLAIN + 300], ['thin', SIGHT + 600]]) if (c[k] && d > limit) {
+        c[k].removeFromParent();
+        c[k].children.forEach((m) => m.geometry.dispose());
+        c[k] = null;
+      }
     }
     for (const p of this.near) {
       const d = Math.hypot(p.at.x - eye.x, p.at.z - eye.z);

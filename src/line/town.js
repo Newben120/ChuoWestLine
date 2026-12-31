@@ -98,6 +98,12 @@ export class Town {
     }
   }
 
+  /** Outlines and heights of the houses of a square. */
+  houses(cx, cz) {
+    const q = this.chunks.find((o) => o.c[0] === cx && o.c[1] === cz);
+    return q ? q.houses ?? decode(this.bytes, q.c, this.town) : [];
+  }
+
   // ---- squares
 
   #open(q) {

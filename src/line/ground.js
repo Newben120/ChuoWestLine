@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { drawShade, light } from './shade.js';
 import { layers, mottle, pixels } from './textures.js';
+import { GUST, wind } from './wind.js';
 
 // Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera. Three small pictures of each
 // square say what covers it (tools/build_ground.py); asphalt, soil, grass and crops are drawn from public/world/soils.webp.
@@ -13,6 +15,7 @@ export class Ground {
     this.base = base;
     this.manifest = manifest;
     this.covers = new Map();
+    this.things = () => null;                                               // set by the viewer: houses and trees of a square
     this.bytes = bytes;
     this.group = new Group();
     this.group.name = 'ground';
@@ -20,7 +23,7 @@ export class Ground {
     this.soils = soils;
     this.water = new MeshStandardMaterial({ color: 0x4a5f58, roughness: 0.12, metalness: 0, envMapIntensity: 1.1 });
     const one = (...rgb) => Object.assign(new DataTexture(new Uint8Array([...rgb, 255]), 1, 1), { needsUpdate: true });
-    this.plain = this.#earth([one(0, 0, 0), one(90, 90, 90), one(130, 128, 128)]);
+    this.plain = this.#earth([one(0, 0, 0), one(90, 90, 90), one(130, 128, 128), one(255, 255, 255)]);
     this.chunks = manifest.chunks.map((c) => this.#chunk(c));
     this.busy = 0;
   }
@@ -43,13 +46,36 @@ export class Ground {
   #earth(cover) {
     const m = new MeshStandardMaterial({ roughness: 0.96 });
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] }, coverC: { value: cover[2] } });
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;\nvCover = uv;');
+      Object.assign(shader.uniforms, wind, light, { coverD: { value: cover[3] }, spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] }, coverC: { value: cover[2] } });
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;\nvarying vec2 vScene;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;\nvCover = uv;\nvScene = (modelMatrix * vec4(position, 1.0)).xz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
           varying vec2 vPlace;
           varying vec2 vCover;
-          uniform sampler2D spots, coverA, coverB, coverC;
+          varying vec2 vScene;
+          uniform sampler2D spots, coverA, coverB, coverC, coverD;
+          uniform vec4 shadeSpot;
+          ${GUST}
+          float earthHigh = 0.0, earthBump = 0.0;
+          float hash1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+          float noise1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
+          /** What years do to asphalt: mended places, cracks, the paler track of the wheels. */
+          vec3 worn(vec3 c, float edge, float near) {
+            vec2 w = vPlace;
+            vec2 cell = floor(w / 9.0), f = fract(w / 9.0);
+            float r = hash1(cell);
+            vec2 size = vec2(0.12 + 0.3 * hash1(cell + 7.0), 0.10 + 0.22 * hash1(cell + 13.0));
+            vec2 q = abs(f - 0.5) - size;
+            float in_ = max(q.x, q.y) * 9.0;
+            if (r > 0.72) { c *= mix(1.0, r > 0.86 ? 0.80 : 1.13, step(in_, 0.0)); c *= 1.0 - 0.4 * near * (1.0 - smoothstep(0.02, 0.05, abs(in_))); }
+            vec2 bend = vec2(noise1(w * 1.7), noise1(w * 1.7 + 9.0)) * 0.35 + vec2(noise1(w * 6.0), noise1(w * 6.0 + 4.0)) * 0.10;
+            float n = abs(noise1((w + bend) * vec2(0.31, 0.19)) - 0.5);
+            float crack = (1.0 - smoothstep(0.0008, 0.0035, n)) * smoothstep(0.58, 0.78, noise1(w * 0.07 + 5.0)) * step(0.35, noise1(w * 2.3));
+            c *= 1.0 - 0.38 * crack * near;
+            earthHigh -= 0.02 * crack * near;
+            c *= 1.0 + 0.10 * smoothstep(0.35, 0.65, noise1(w * 0.23));
+            return c;
+          }
           uniform sampler2DArray soils;
           float earthRough = 0.96;
           vec2 pdx, pdy;
@@ -72,6 +98,7 @@ export class Ground {
           float road = clamp(edge / px + 0.5, 0.0, 1.0);
           float tone = clamp(0.55 + b.b * 0.9, 0.6, 1.5);
           vec3 c = vec3(0.0);
+          float away = length(vViewPosition), near = 1.0 - smoothstep(35.0, 75.0, away);
           if (road < 1.0) {
             float hard = a.b + spot * 0.16 + broad * 0.12;
             float gravel = smoothstep(0.26, 0.42, hard), paved = smoothstep(0.62, 0.74, hard);
@@ -80,26 +107,39 @@ export class Ground {
             if (gravel < 1.0) c = soil(3.0, 2.5);
             if (gravel > 0.0 && paved < 1.0) c = mix(c, soil(2.0, 1.6), gravel);
             if (paved > 0.0) {
-              float bitumen = smoothstep(-0.02, 0.05, broad + (0.5 - b.b) * 0.7);
+              float bitumen = smoothstep(-0.16, -0.06, broad * 0.8 + (0.52 - b.b) * 0.7);
               vec3 yard = vec3(0.0);
-              if (bitumen < 1.0) yard = soil(1.0, 4.0);
+              if (bitumen < 1.0) yard = soil(1.0, 4.0) * 0.84;
               if (bitumen > 0.0) yard = mix(yard, soil(0.0, 2.0) * 1.25, bitumen);
               c = mix(c, yard, paved);
             }
-            if (plants > 0.0) c = mix(c, mix(soil(4.0, 2.0), soil(5.0, 3.2), smoothstep(-0.1, 0.1, broad)) * (1.0 + broad * 0.5), plants);
-            if (rice > 0.0) { c = mix(c, soil(6.0, 2.5), rice); earthRough = mix(earthRough, 0.55, rice); }
+            float blowing = 0.5;
+            if (rice > 0.0 || plants > 0.3) blowing = gust(vScene);
+            if (plants > 0.0) c = mix(c, (0.93 + 0.14 * blowing) * mix(soil(4.0, 2.0), soil(5.0, 3.2), smoothstep(-0.1, 0.1, broad)) * (1.0 + broad * 0.5), plants);
+            if (rice > 0.0) { c = mix(c, soil(6.0, 2.5) * (0.82 + 0.36 * blowing), rice); earthRough = mix(earthRough, 0.55, rice); }
             if (crop > 0.0) c = mix(c, soil(7.0, 2.5) * (0.9 + broad), crop);
             c *= tone;
             c *= 1.0 - 0.25 * smoothstep(-0.12, 0.0, edge);                    // the kerb's shadow
           }
           if (road > 0.0) {
             vec3 lane = soil(0.0, 2.0) * (0.92 + 0.5 * broad) * mix(1.0, tone, 0.4);
+            if (near > 0.01) lane = worn(lane, edge, near);
             float gutter = 1.0 - smoothstep(0.34, 0.34 + px, edge);
             lane = mix(lane, soil(1.0, 4.0) * 0.82, gutter);
             lane *= 1.0 - 0.3 * exp(-pow((edge - 0.36) / max(0.03, px), 2.0)) ;
             c = mix(c, lane, road);
           }
+          vec2 dim = texture2D(coverD, vCover).rg;
+          float beyond = smoothstep(shadeSpot.z - 14.0, shadeSpot.z + 4.0, distance(vScene, shadeSpot.xy));
+          earthHigh += dot(c, vec3(0.35, 0.5, 0.15)) * 0.12;
+          earthBump = 1.0 - smoothstep(6.0, 28.0, away);
+          c *= mix(1.0, mix(0.40, 1.0, dim.r), beyond) * mix(0.5, 1.0, dim.g);
           diffuseColor.rgb = c;
+        }`)
+        .replace('#include <normal_fragment_maps>', /* glsl */ `if (earthBump > 0.0) {
+          vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx);
+          float det = dot(sx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * earthBump * (dFdx(earthHigh) * r1 + dFdy(earthHigh) * r2));
         }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = earthRough;');
     };
@@ -181,6 +221,7 @@ export class Ground {
         t.onUpdate = () => bitmap.close();
         return t;
       });
+      cover.push(drawShade(c.c, this.manifest, this.things));
       c.picture = this.#earth(cover);
       c.picture.cover = cover;
       c.mesh.material = [c.picture, this.water];

@@ -1,4 +1,5 @@
 import { BackSide, Color, DirectionalLight, FogExp2, Mesh, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3 } from 'three';
+import { light, setSun } from '../line/shade.js';
 
 // Clear early-summer sky a little after noon. Colours are linear radiance.
 
@@ -54,6 +55,7 @@ export class Sky {
   constructor(renderer, scene, shadow = 2048) {
     const a = DAY.azimuth * Math.PI / 180, e = DAY.elevation * Math.PI / 180;
     this.toSun = new Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));       // azimuth from north; +z = south
+    setSun(this.toSun);
     const dome = new Mesh(new SphereGeometry(1, 48, 32), material(true, this.toSun));
     dome.frustumCulled = false;
     dome.renderOrder = -1;
@@ -86,6 +88,7 @@ export class Sky {
   follow(at) {
     const grid = 2 * this.r / this.light.shadow.mapSize.x * 8;                      // moves in whole texels, or edges would crawl
     this.light.target.position.set(Math.round(at.x / grid) * grid, Math.round(at.y / grid) * grid, Math.round(at.z / grid) * grid);
+    light.shadeSpot.value.set(this.light.target.position.x, this.light.target.position.z, this.r, 0);
     this.light.position.copy(this.light.target.position).addScaledVector(this.toSun, 350);
   }
 }

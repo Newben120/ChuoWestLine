@@ -14,6 +14,7 @@ import { loadFormation, loadSaloon } from '../../vendor/k20/vehicle/index.js';
 import { Ground } from '../line/ground.js';
 import { Town } from '../line/town.js';
 import { Yards } from '../line/yards.js';
+import { blow, wind } from '../line/wind.js';
 import { Line } from '../line/line.js';
 import { Parts } from '../line/parts.js';
 import { Catenary } from '../line/catenary.js';
@@ -120,6 +121,7 @@ class App {
     this.scenery = scenery;
     this.town = town;
     this.yards = await Yards.load(BASE, town.looks, ground, (x, z, r) => this.line.near(x, z, r), this.coarse);
+    ground.things = (cx, cz) => ({ houses: town.houses(cx, cz), trees: this.yards.trees(cx, cz) });
     this.structures = new Structures(this.line);
     this.catenary = new Catenary(this.line, parts, catenary);
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
@@ -136,6 +138,7 @@ class App {
     this.panel = new Panel(this);
     this.#begin();
     this.still = query.has('still');
+    wind.windTime.value = Number(query.get('wind') ?? 40);
     this.renderer.setAnimationLoop((t) => this.frame(t));
     progress(1);
     $('load').classList.add('done');
@@ -319,6 +322,7 @@ class App {
     const built = this.scenery.update(eye) && strung;
     const housed = this.town.update(eye, this.still ? 60 : 1) & this.yards.update(eye, this.still ? 60 : 1);
     this.settled = this.ground.update(eye) && built && housed;
+    blow(this.still ? 0 : dt * steps, this.#passing(eye), this.camera.position);
     this.sky.follow(cameras.shade.clone().sub(this.origin));
     this.sky.reach(cameras.reach);
     this.renderer.toneMappingExposure = EXPOSURE[room];
@@ -327,6 +331,20 @@ class App {
     if (this.still && !(this.settled && ready)) return;                      // pictures for checks: only the finished one
     this.renderer.render(this.scene, this.camera);
     this.drawn = (this.drawn ?? 0) + 1;
+  }
+
+  /** The nearest moving train, for the plants beside the line. */
+  #passing(eye) {
+    let best = null, least = 130;
+    for (const s of this.fleet.services) {
+      const v = s.train.speed / 3.6;
+      if (v < 2) continue;
+      const d = s.consist.distance(eye);
+      if (d < least) { least = d; best = { s, v }; }
+    }
+    if (!best) return null;
+    const { cars } = best.s.consist, [a, b] = [cars[0], cars.at(-1)].map((c) => c.position.clone().sub(this.origin));
+    return { a, b, speed: best.v };
   }
 
   /** The loudest train. */

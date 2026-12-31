@@ -2,7 +2,7 @@ import { BatchedMesh, BufferAttribute, BufferGeometry, CanvasTexture, Color, Dat
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { random } from './textures.js';
-import { frontMaterial, leafMaterial, townMaterial } from './town/material.js';
+import { frontMaterial, leafMaterial, leafShade, townMaterial } from './town/material.js';
 import { MODE, Mould } from './town/shape.js';
 import { ribbons, wireMaterial } from './wires.js';
 
@@ -115,12 +115,19 @@ export class Yards {
       g.setIndex(index);
       soft.set(`${name}_card`, g);
     });
-    const c = Object.assign(document.createElement('canvas'), { width: leaves.width, height: leaves.height + trees.height }), x = c.getContext('2d');
+    const c = Object.assign(document.createElement('canvas'), { width: leaves.width, height: leaves.height * 2 }), x = c.getContext('2d');
     x.drawImage(leaves, 0, 0);
-    x.drawImage(trees, 0, leaves.height);
+    x.drawImage(trees, 0, leaves.height, leaves.width, leaves.height);
     const map = Object.assign(new CanvasTexture(c), { flipY: false, colorSpace: SRGBColorSpace, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, anisotropy: 4 });
+    for (const g of soft.values()) {                                       // full height, leaf or wood
+      g.computeBoundingBox();
+      const n = g.attributes.position.count, sway = new Float32Array(n * 2);
+      for (let i = 0; i < n; i++) sway.set([g.boundingBox.max.y, g.attributes.uv.getX(i) < 0 ? 0 : 1], i * 2);
+      g.setAttribute('sway2', new BufferAttribute(sway, 2));
+    }
     this.hard = new Pool(hard, frontMaterial(), coarse ? 2200 : 5000);
     this.soft = new Pool(soft, leafMaterial(map, DoubleSide), coarse ? 9000 : 26000);
+    this.soft.mesh.customDepthMaterial = leafShade(map, DoubleSide);
     this.group.add(this.hard.mesh, this.soft.mesh);
   }
 
@@ -149,6 +156,14 @@ export class Yards {
       cars: many(cars, () => [x(), z(), i16() / 10000, u8(), u8()]),
       lines: many(lines, () => [x(), z(), x(), z(), u8(), u8() / 20]),
     };
+  }
+
+  /** Trees of a square: x, z, radius, kind. */
+  trees(cx, cz) {
+    const q = this.squares.find((o) => o.c[0] === cx && o.c[1] === cz);
+    if (!q) return [];
+    if (!q.data) this.#read(q);
+    return q.data.trees;
   }
 
   #h(x, z) { return this.ground.height(x, z) ?? 0; }

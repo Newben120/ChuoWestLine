@@ -17,7 +17,7 @@ from PIL import Image
 from lib import kit
 from parts import yards
 
-SIZE = 256
+SIZE = 384
 OUT = os.path.join(kit.ROOT, 'public', 'parts')
 TMP = os.path.join(kit.ROOT, 'build', 'leaves')
 os.makedirs(TMP, exist_ok=True)
@@ -141,7 +141,7 @@ def spray(h, leaf, width, colour, twigs, per, reach=0.47, order=0.9):
             x, y = math.cos(a + 0.35 * f) * l * f, math.sin(a + 0.35 * f) * l * f
             side = 1 if k % 2 else -1
             s = leaf * rnd.uniform(0.7, 1.15)
-            h.leaf((x, y, z + 0.05 * f + rnd.uniform(0, 0.05)), a + 0.35 * f - math.pi / 2 + side * order * rnd.uniform(0.5, 1.2), s, s * width, tone(colour), rnd.uniform(-0.5, 0.5))
+            h.leaf((x, y, z + 0.05 * f + rnd.uniform(0, 0.05)), a + 0.35 * f - math.pi / 2 + side * order * rnd.uniform(0.5, 1.2), s, s * width, tone((colour[0] * 1.6, colour[1] * 1.35, colour[2] * 1.1) if rnd.random() < 0.12 * f + 0.05 else colour, 0.32), rnd.uniform(-0.7, 0.7))
 
 
 s, cam = stage(20)
@@ -152,11 +152,11 @@ for name in yards.LEAVES:
     h = Heap()
     cam.location, cam.data.ortho_scale = (0, 0, 5), 1.0
     if name == 'broad':
-        spray(h, 0.125, 0.46, (0.052, 0.112, 0.022), 11, 15)
+        spray(h, 0.078, 0.48, (0.052, 0.112, 0.022), 17, 23)
     elif name == 'fine':
-        spray(h, 0.090, 0.40, (0.075, 0.145, 0.028), 13, 19)
+        spray(h, 0.060, 0.42, (0.075, 0.145, 0.028), 19, 28)
     elif name == 'bush':
-        spray(h, 0.105, 0.52, (0.060, 0.125, 0.026), 13, 14)
+        spray(h, 0.066, 0.55, (0.060, 0.125, 0.026), 19, 22)
     elif name == 'needle':
         for i in range(15):
             a = math.pi / 2 + rnd.uniform(-1.15, 1.15) + math.pi * (i % 5 == 0)
@@ -210,6 +210,7 @@ for name in yards.LEAVES:
 sheet = np.concatenate([np.concatenate(tiles[i:i + 4], 1) for i in (0, 4)], 0)
 Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, 'leaves.webp'), quality=86, method=6, exact=True)
 Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(TMP, 'leaves.png'))
+SIZE = 256
 
 # ---- whole trees from the side
 s, cam = stage(24)
@@ -237,6 +238,6 @@ while len(shots) < 8:
 sheet = np.concatenate([np.concatenate(shots[i:i + 4], 1) for i in (0, 4)], 0)
 Image.fromarray((np.clip(sheet, 0, 1) * 255 + 0.5).astype(np.uint8)).save(os.path.join(OUT, 'trees.webp'), quality=86, method=6, exact=True)
 back = np.array([0.55, 0.62, 0.7])
-both = np.concatenate([np.asarray(Image.open(os.path.join(OUT, f)).convert('RGBA')).astype(float) / 255 for f in ('leaves.webp', 'trees.webp')], 0)
+both = np.concatenate([np.asarray(Image.open(os.path.join(OUT, f)).convert('RGBA').resize((1024, 512))).astype(float) / 255 for f in ('leaves.webp', 'trees.webp')], 0)
 Image.fromarray(((both[..., :3] * both[..., 3:] + back * (1 - both[..., 3:])) * 255).astype(np.uint8)).save(os.path.join(kit.ROOT, 'research', 'lv.png'))
 print('sides', {k: round(t['side'], 3) for k, t in yards.TREES.items()})

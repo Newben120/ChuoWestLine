@@ -1,5 +1,6 @@
-import { MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three';
+import { MeshDepthMaterial, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector4 } from 'three';
 import { layers, pixels } from '../textures.js';
+import { wind, WIND_HEAD, WIND_MOVE } from '../wind.js';
 
 // One material for every wall and roof of the town: boards, plaster, tiles and sheets from public/world/surfaces.webp
 // (tools/build_surfaces.py), windows and doors from public/parts/fronts_*.webp (blender/build_fronts.py) in the fields the plan gives.
@@ -32,7 +33,9 @@ const HEAD = (looks) => /* glsl */ `
   uniform sampler2D plan;
   uniform vec4 frontInfo[FRONTS];
   uniform float sheetSide[SHEETS];
-  float townRough = 0.92, townShade = 1.0;
+  float townRough = 0.92, townMirror = 0.0;
+  float hash1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float noise1(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
   vec2 townSlope = vec2(0.0);`;
 
 const BODY = /* glsl */ `
@@ -43,6 +46,20 @@ const BODY = /* glsl */ `
     townSlope = (skin.gb - 0.502) * 2.0;
     if (sheet == 10 || sheet == 11 || sheet == 4) townRough = 0.55;
     else if (sheet == 8 || sheet == 2) townRough = 0.62;
+    float away = length(vViewPosition);
+    if (away < 130.0 && mode <= 2) {                                      // weather: rain runs down walls, earth splashes their foot, roofs fade in blotches
+      float k = 1.0 - smoothstep(70.0, 130.0, away), own = dot(vPaint, vec3(37.0, 91.0, 53.0));
+      float level = abs((vec4(normalize(vNormal), 0.0) * viewMatrix).y);
+      float blot = noise1(vWall * 0.55 + own);
+      if (level < 0.35) {
+        float run = noise1(vec2(vWall.x * 5.0 + own, vWall.y * 0.18)) * noise1(vec2(vWall.x * 1.1 - own, vWall.y * 0.10 + 3.0));
+        float foot = (1.0 - smoothstep(0.05, 0.55 + 0.5 * blot, vWall.y)) * (0.5 + 0.5 * noise1(vWall * vec2(4.0, 7.0)));
+        wall *= 1.0 - k * (0.30 * smoothstep(0.26, 0.66, run) + 0.30 * foot + 0.10 * (blot - 0.5));
+        wall = mix(wall, wall * vec3(1.02, 0.98, 0.90), k * foot);
+      } else {
+        wall *= 1.0 + k * 0.26 * (blot - 0.5) + k * 0.14 * (noise1(vWall * 2.7) - 0.5);
+      }
+    }
     if (vLook.z > 0.5) {
       float bay = vGrid.y / 1000.0, storey = vGrid.z / 1000.0, lift = vGrid.w / 1000.0;
       vec2 at = vec2(vWall.x / bay, (vWall.y - lift) / storey);
@@ -63,6 +80,7 @@ const BODY = /* glsl */ `
             vec4 q = textureGrad(frontMask, vec3(uv, float(f)), dx, dy);
             wall = mix(wall * q.b, c.rgb, c.a);
             townRough = mix(townRough, 0.07, q.g);
+            townMirror = q.g;
             townSlope *= 1.0 - c.a;
           }
         }
@@ -129,7 +147,13 @@ export function townMaterial(looks, plan) {
         float l = length(along);
         along = l > 0.05 ? along / l : normalize((viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
         normal = normalize(normal + along * townSlope.x + cross(normal, along) * townSlope.y);
-      }`);
+      }`)
+      .replace('#include <lights_fragment_maps>', /* glsl */ `#include <lights_fragment_maps>
+        if (townMirror > 0.0) {                                            // panes show the roofs across the street below the sky
+          vec3 r = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix);
+          float turn = atan(r.z, r.x) * 9.0, line = 0.06 + 0.20 * hash1(vec2(floor(turn), 3.0)) + 0.03 * hash1(vec2(floor(turn * 4.0), 5.0));
+          radiance *= mix(1.0, 0.34 + 0.12 * hash1(vec2(floor(turn), 9.0)), townMirror * (1.0 - smoothstep(line, line + 0.012, r.y)));
+        }`);
   };
   m.customProgramCacheKey = () => 'town';
   return m;
@@ -153,22 +177,48 @@ export function frontMaterial() {
   return m;
 }
 
-/** Leaves and weeds: cards with holes, lit from the round shape of the crown; bark has no picture (uv below 0). */
+const LEAF = /* glsl */ `
+  if (vMapUv.x >= 0.0) {
+    vec4 leaf = texture2D(map, vMapUv);
+    vec2 t = vMapUv * vec2(1536.0);
+    float level = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t)))));
+    leaf.a *= 1.0 + 0.28 * min(level, 4.0);                               // small copies of the picture would lose their leaves
+    diffuseColor *= leaf;
+    diffuseColor.rgb *= 1.35;
+  }`;
+const sways = (shader) => {
+  Object.assign(shader.uniforms, wind);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>${WIND_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>${WIND_MOVE}`);
+};
+
+/** Leaves and weeds: cards with holes, lit from the round shape of the crown, moved by the wind; bark has no picture (uv below 0). */
 export function leafMaterial(map, side) {
   const m = new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.75, alphaTest: 0.45, side });
   m.onBeforeCompile = (shader) => {
+    sways(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <map_fragment>', /* glsl */ `
-        if (vMapUv.x >= 0.0) {
-          vec4 leaf = texture2D(map, vMapUv);
-          vec2 t = vMapUv * 1024.0;
-          float level = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t)))));
-          leaf.a *= 1.0 + 0.28 * min(level, 4.0);                         // small copies of the picture would lose their leaves
-          diffuseColor *= leaf;
-          diffuseColor.rgb *= 1.35;
-        }`)
-      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;\nfloat faceDirection = 1.0;');
+      .replace('#include <map_fragment>', LEAF)
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;\nfloat faceDirection = 1.0;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMapUv.x < 0.0 ? 0.95 : 0.52;')
+      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        if (vMapUv.x >= 0.0) {                                             // the sun shines through the leaves
+          vec3 sun = directionalLights[0].direction;
+          float behind = clamp(0.5 - 0.5 * dot(geometryNormal, sun), 0.0, 1.0), into = pow(clamp(dot(-geometryViewDir, sun) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+          float open = clamp(vColor.g * 1.1 - 0.15, 0.0, 1.0);              // the inside of a crown is dark
+          reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.25, 1.15, 0.35) * directionalLights[0].color * (0.05 + 0.16 * behind + 0.22 * into) * open * RECIPROCAL_PI * 1.6;
+        }`);
   };
   m.customProgramCacheKey = () => 'leaves';
+  return m;
+}
+
+/** The same leaves as throwers of shadows. */
+export function leafShade(map, side) {
+  const m = new MeshDepthMaterial({ map, alphaTest: 0.45, side });
+  m.onBeforeCompile = (shader) => {
+    sways(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', LEAF);
+  };
+  m.customProgramCacheKey = () => 'leaf shade';
   return m;
 }

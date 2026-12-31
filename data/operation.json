@@ -1,0 +1,72 @@
+{
+  "status": "spec",
+  "source": "U1",
+  "control": "npc",
+  "cabAccess": true,
+  "playerDrives": false,
+  "crew": [
+    "運転士",
+    "車掌"
+  ],
+  "departure": {
+    "method": "ブザー合図",
+    "buzzerPattern": null
+  },
+  "brake": {
+    "unit": "kPa",
+    "bcPressure": {
+      "211-5000": {
+        "certainty": "estimated",
+        "note": "利用者の推定値",
+        "steps": {
+          "N": 0,
+          "B1": 46,
+          "B2": 91,
+          "B3": 137,
+          "B4": 183,
+          "B5": 229,
+          "B6": 274,
+          "B7": 320,
+          "EB": 400
+        }
+      },
+      "383": {
+        "certainty": "borrowed",
+        "from": "211-5000",
+        "note": "資料が見つかるまでの代用"
+      }
+    },
+    "decelerationPerStep": null
+  },
+  "stopping": {
+    "style": "段階緩め",
+    "example": {
+      "cars": 8,
+      "entrySpeedKmh": [
+        55,
+        60
+      ],
+      "entryPoint": "ホーム末端",
+      "firstStep": "B4",
+      "then": "1段ずつ緩める"
+    },
+    "certainty": "利用者の観察"
+  },
+  "driverSkill": {
+    "varies": true,
+    "skilled": "段階緩めで一度に止める",
+    "unskilled": "ブレーキを何回も入れ直す"
+  },
+  "signals": {
+    "reactToTrains": true
+  },
+  "firstTrains": [
+    "211-5000 K20 (4両)",
+    "383 A4 (6両)"
+  ],
+  "scene": {
+    "season": "初夏〜夏",
+    "weather": "晴れ",
+    "time": "昼"
+  }
+}

@@ -1,0 +1,72 @@
+{
+ "schema": "k20-formation/1",
+ "set": "K20",
+ "depot": "神領車両区",
+ "directions": {
+  "front": "中津川方",
+  "rear": "名古屋方"
+ },
+ "referenceEra": {
+  "status": "decided",
+  "id": "final",
+  "from": "2018年度改造完了後",
+  "notAfter": "2023-07-05",
+  "basis": "C-PS27A、ATS-PT、転落防止幌、無色尾灯レンズ、前面カメラが揃い、サハ211-5003 が組込み済みの時期"
+ },
+ "cars": [
+  {
+   "index": 1,
+   "id": "kumoha211-5046",
+   "number": "クモハ211-5046",
+   "type": "Mc",
+   "batch": 2,
+   "sideDisplay": "roll-narrow",
+   "cab": "front",
+   "pantographs": 1,
+   "bodyLength": 19.57,
+   "bogie": "C-DT56",
+   "gangwayHood": true
+  },
+  {
+   "index": 2,
+   "id": "moha210-5046",
+   "number": "モハ210-5046",
+   "type": "M'",
+   "batch": 2,
+   "sideDisplay": "roll-narrow",
+   "cab": null,
+   "pantographs": 0,
+   "bodyLength": 19.5,
+   "bogie": "C-DT56"
+  },
+  {
+   "index": 3,
+   "id": "saha211-5003",
+   "number": "サハ211-5003",
+   "type": "T",
+   "batch": 1,
+   "sideDisplay": "led-3color",
+   "cab": null,
+   "pantographs": 0,
+   "bodyLength": 19.5,
+   "bogie": "C-TR241"
+  },
+  {
+   "index": 4,
+   "id": "kuha210-5315",
+   "number": "クハ210-5315",
+   "type": "Tc'",
+   "batch": 3,
+   "sideDisplay": "roll-large",
+   "cab": "rear",
+   "pantographs": 0,
+   "bodyLength": 19.57,
+   "bogie": "C-TR241",
+   "toilet": {
+    "position": "連結面寄り3位側",
+    "sideWindow": false
+   },
+   "gangwayHood": false
+  }
+ ]
+}

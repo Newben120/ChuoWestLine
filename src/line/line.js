@@ -1,0 +1,55 @@
+import { Path, Track } from './track.js';
+import { curveLimit } from '../train/driver.js';
+
+/** Tracks, stations and paths of the section. */
+export class Line {
+  /** @param {object} route data/route.json @param {object} section data/section.json @param {object} operation data/operation.json */
+  constructor(route, section, operation) {
+    this.section = section;
+    this.operation = operation;
+    this.tracks = new Map(route.tracks.map((t) => [t.id, new Track(t)]));
+    this.paths = new Map(Object.entries(section.paths).filter(([, v]) => Array.isArray(v)).map(([id, pieces]) => [id, new Path(this.tracks, pieces)]));
+    this.main = this.tracks.get('down');
+  }
+
+  /** Stops of a path: middle of the platform (d) and its side of the train. @returns {{name: string, d: number, side: 'L' | 'R', room: number}[]} */
+  stops(path) {
+    const list = [];
+    for (const station of this.section.stations) {
+      for (const p of station.platforms) {
+        const c = this.main.at((p.use[0] + p.use[1]) / 2);
+        for (const [id, side] of Object.entries(p.serves)) {
+          const track = this.tracks.get(id);
+          const q = track.at(track.nearest(c.x, c.z).s);
+          const near = path.nearest(q.x, q.z);
+          if (near.track === track && near.distance < 1) list.push({ name: station.name, d: near.d, side, room: p.use[1] - p.use[0] });
+        }
+      }
+    }
+    return list.sort((a, b) => a.d - b.d);
+  }
+
+  /**
+   * What the driver needs to know of a path, in the direction of travel.
+   * @param {Path} path @param {1 | -1} dir 1 = toward Nakatsugawa @param {number} length of the train @param {string} type for its highest speed
+   */
+  way(path, dir, length, type) {
+    const { curves, max } = this.operation.limits;
+    const step = 10;
+    const n = Math.ceil(path.length / step) + 1;
+    const own = Array.from({ length: n }, (_, i) => curveLimit(path.curvature(Math.min(i * step, path.length)), curves, max[type]));
+    const tail = Math.ceil(length / step);
+    const place = (u) => (dir > 0 ? u : path.length - u);
+    const limit = (u) => {                                                 // the whole train has to be out of the curve
+      const i = Math.round(place(u) / step);
+      let v = max[type];
+      for (let k = 0; k <= tail; k++) v = Math.min(v, own[Math.min(Math.max(i - k * dir, 0), n - 1)]);
+      return v;
+    };
+    const grade = (u) => {
+      const p = path.at(place(u) - (dir * length) / 2);
+      return p.ty * dir * 1000;
+    };
+    return { limit, grade, length: path.length, place, u: place };
+  }
+}

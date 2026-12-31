@@ -1,57 +1,446 @@
 {
-  "id": "chikusa-kozoji",
-  "status": "decided",
-  "decidedBy": "U1",
-  "kmFromNagoya": null,
-  "stations": [
+ "id": "chikusa-kozoji",
+ "status": "building",
+ "decidedBy": "U1",
+ "kmFromNagoya": null,
+ "stations": [
+  {
+   "name": "千種",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
     {
-      "name": "千種",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
-    },
-    {
-      "name": "大曽根",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
-    },
-    {
-      "name": "新守山",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
-    },
-    {
-      "name": "勝川",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
-    },
-    {
-      "name": "春日井",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
-    },
-    {
-      "name": "神領",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
-    },
-    {
-      "name": "高蔵寺",
-      "platform": null,
-      "stopMarks": [],
-      "signals": []
+     "id": "1-2",
+     "kind": "island",
+     "tracks": [
+      "down",
+      "up"
+     ],
+     "body": [
+      736,
+      993
+     ],
+     "use": [
+      757,
+      979
+     ],
+     "roof": [
+      [
+       762,
+       964
+      ]
+     ],
+     "serves": {
+      "down": "R",
+      "up": "L"
+     }
     }
+   ]
+  },
+  {
+   "name": "大曽根",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
+    {
+     "id": "1-2",
+     "kind": "island",
+     "tracks": [
+      "down",
+      "up"
+     ],
+     "body": [
+      2949,
+      3253
+     ],
+     "use": [
+      2961,
+      3192
+     ],
+     "roof": [
+      [
+       3002,
+       3191
+      ]
+     ],
+     "serves": {
+      "down": "R",
+      "up": "L"
+     }
+    }
+   ]
+  },
+  {
+   "name": "新守山",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
+    {
+     "id": "1-2",
+     "kind": "island",
+     "tracks": [
+      "t012",
+      "down"
+     ],
+     "body": [
+      5278,
+      5547
+     ],
+     "use": [
+      5313,
+      5547
+     ],
+     "roof": [
+      [
+       5405,
+       5547
+      ]
+     ],
+     "serves": {
+      "t012": "R",
+      "down": "L"
+     }
+    },
+    {
+     "id": "3-4",
+     "kind": "island",
+     "tracks": [
+      "t023",
+      "up"
+     ],
+     "body": [
+      5278,
+      5547
+     ],
+     "use": [
+      5313,
+      5547
+     ],
+     "roof": [
+      [
+       5405,
+       5547
+      ]
+     ],
+     "serves": {
+      "t023": "R",
+      "up": "L"
+     }
+    }
+   ]
+  },
+  {
+   "name": "勝川",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
+    {
+     "id": "down",
+     "kind": "side",
+     "tracks": [
+      "down"
+     ],
+     "side": "R",
+     "width": 7.4,
+     "body": [
+      8244,
+      8460
+     ],
+     "use": [
+      8244,
+      8460
+     ],
+     "roof": [
+      [
+       8286,
+       8460
+      ]
+     ],
+     "serves": {
+      "down": "R"
+     }
+    },
+    {
+     "id": "up",
+     "kind": "side",
+     "tracks": [
+      "up"
+     ],
+     "side": "L",
+     "width": 7.4,
+     "body": [
+      8244,
+      8460
+     ],
+     "use": [
+      8244,
+      8460
+     ],
+     "roof": [
+      [
+       8286,
+       8460
+      ]
+     ],
+     "serves": {
+      "up": "L"
+     }
+    }
+   ]
+  },
+  {
+   "name": "春日井",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
+    {
+     "id": "1",
+     "kind": "side",
+     "tracks": [
+      "down"
+     ],
+     "side": "L",
+     "width": 6.5,
+     "body": [
+      11148,
+      11381
+     ],
+     "use": [
+      11174,
+      11381
+     ],
+     "roof": [
+      [
+       11174,
+       11376
+      ]
+     ],
+     "serves": {
+      "down": "L"
+     }
+    },
+    {
+     "id": "2",
+     "kind": "side",
+     "tracks": [
+      "up"
+     ],
+     "side": "R",
+     "width": 6.8,
+     "body": [
+      11158,
+      11419
+     ],
+     "use": [
+      11164,
+      11366
+     ],
+     "roof": [
+      [
+       11164,
+       11364
+      ]
+     ],
+     "serves": {
+      "up": "R"
+     }
+    }
+   ]
+  },
+  {
+   "name": "神領",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
+    {
+     "id": "down",
+     "kind": "island",
+     "tracks": [
+      "t096",
+      "down"
+     ],
+     "body": [
+      13881,
+      14147
+     ],
+     "use": [
+      13929,
+      14131
+     ],
+     "roof": [
+      [
+       13931,
+       14094
+      ]
+     ],
+     "serves": {
+      "t096": "R",
+      "down": "L"
+     }
+    },
+    {
+     "id": "up",
+     "kind": "side",
+     "tracks": [
+      "up"
+     ],
+     "side": "R",
+     "width": 6.0,
+     "body": [
+      13881,
+      14147
+     ],
+     "use": [
+      13929,
+      14131
+     ],
+     "roof": [
+      [
+       13931,
+       14094
+      ]
+     ],
+     "serves": {
+      "up": "R"
+     }
+    }
+   ]
+  },
+  {
+   "name": "高蔵寺",
+   "stopMarks": [],
+   "signals": [],
+   "platforms": [
+    {
+     "id": "5-6",
+     "kind": "island",
+     "tracks": [
+      "down",
+      "t111"
+     ],
+     "body": [
+      17134,
+      17393
+     ],
+     "use": [
+      17181,
+      17383
+     ],
+     "roof": [
+      [
+       17181,
+       17383
+      ]
+     ],
+     "serves": {
+      "down": "R",
+      "t111": "L"
+     }
+    },
+    {
+     "id": "3",
+     "kind": "side",
+     "tracks": [
+      "t103"
+     ],
+     "side": "L",
+     "width": 6.0,
+     "body": [
+      17149,
+      17356
+     ],
+     "use": [
+      17149,
+      17356
+     ],
+     "roof": [
+      [
+       17221,
+       17356
+      ]
+     ],
+     "serves": {
+      "t103": "L"
+     }
+    },
+    {
+     "id": "1-2",
+     "kind": "island",
+     "tracks": [
+      "up",
+      "t113"
+     ],
+     "body": [
+      17118,
+      17361
+     ],
+     "use": [
+      17118,
+      17361
+     ],
+     "roof": [
+      [
+       17118,
+       17323
+      ]
+     ],
+     "serves": {
+      "up": "R",
+      "t113": "L"
+     }
+    }
+   ]
+  }
+ ],
+ "tunnels": 0,
+ "tunnelsRef": "G1",
+ "later": [
+  "高蔵寺〜多治見",
+  "多治見〜中津川",
+  "名古屋〜千種"
+ ],
+ "platformNote": "body, use, roof は route.json の down に沿った距離 (m)。2020年の航空写真 (G4) から実測、±2 m。use は柵の内側。width と高さ1.1 m は推定。serves は列車から見た扉の側 (L = 中津川へ向かって左)。",
+ "platformHeight": {
+  "value": 1.1,
+  "confidence": "estimated"
+ },
+ "paths": {
+  "note": "列車の通り道。[線路, 始, 終]。すべて中津川方へ向かって並べる。高蔵寺の下りは6番 (down) が直進の本線、5番 (t111) が待避と折り返し (W10 の本文、番線表と、地図の分岐の向きが一致)。",
+  "down": [
+   [
+    "down",
+    0,
+    null
+   ]
   ],
-  "tunnels": 0,
-  "tunnelsRef": "G1",
-  "later": [
-    "高蔵寺〜多治見",
-    "多治見〜中津川",
-    "名古屋〜千種"
+  "downKozoji5": [
+   [
+    "down",
+    0,
+    16924.87
+   ],
+   [
+    "t101",
+    0,
+    null
+   ],
+   [
+    "t111",
+    779.02,
+    0
+   ],
+   [
+    "down",
+    17771.38,
+    null
+   ]
+  ],
+  "up": [
+   [
+    "up",
+    0,
+    null
+   ]
   ]
+ }
 }

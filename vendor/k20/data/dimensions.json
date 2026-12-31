@@ -1,0 +1,499 @@
+{
+ "schema": "k20-dimensions/1",
+ "unit": "m",
+ "note": "confidence: confirmed = 公開資料で数値を確認 / measured = 実車写真の画素実測 (誤差 ±0.05 m 程度) / provisional = 根拠不十分、要照合",
+ "values": {
+  "carLength": {
+   "value": 20.0,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "bodyLengthCab": {
+   "value": 19.57,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "bodyLengthMid": {
+   "value": 19.5,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "bodyWidth": {
+   "value": 2.95,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "gutterWidth": {
+   "value": 2.966,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "roofHeight": {
+   "value": 3.67,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "airconTop": {
+   "value": 3.97,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "floorHeight": {
+   "value": 1.18,
+   "confidence": "confirmed",
+   "ref": "W1"
+  },
+  "pantographFolded": {
+   "value": 4.14,
+   "confidence": "confirmed",
+   "ref": "W1",
+   "note": "登場時 (PS21系) の値。C-PS27 換装後は未確認"
+  },
+  "gauge": {
+   "value": 1.067,
+   "confidence": "confirmed",
+   "ref": "在来線標準"
+  },
+  "bogieCentres": {
+   "value": 13.8,
+   "confidence": "measured",
+   "ref": "M4, M5 真横写真で 13.7〜13.9 m"
+  },
+  "wheelbase": {
+   "value": 2.1,
+   "confidence": "photo",
+   "ref": "I1 (211n, 211o) と M4 (K10 海側の望遠) の3枚で 2.06〜2.10 m"
+  },
+  "wheelDiameter": {
+   "value": 0.86,
+   "confidence": "photo",
+   "ref": "M4 (K10 海側の望遠) で 0.855 m"
+  }
+ },
+ "era": {
+  "id": "final",
+  "label": "最終期 (2018年度の改造完了後〜2023年7月)",
+  "basis": [
+   "M2",
+   "M3",
+   "I1",
+   "H1"
+  ]
+ },
+ "axes": "x = 左 (中津川方を向いて) / y = 上 / z = 中津川方。海側 = -x、山側 = +x",
+ "side": {
+  "ref": "M4, M5",
+  "confidence": "measured",
+  "doorCentres": [
+   -6.5,
+   0,
+   6.5
+  ],
+  "doorOpening": 1.3,
+  "smallWindow": {
+   "offsetFromDoor": 1.31,
+   "width": 0.49,
+   "yBottom": 2.03,
+   "yTop": 2.88,
+   "radius": 0.07
+  },
+  "largeWindow": {
+   "offsetFromDoor": 2.49,
+   "offsetFromDoorAtEnd": 2.41,
+   "width": 1.12,
+   "yBottom": 2.0,
+   "yTop": 2.92,
+   "radius": 0.07,
+   "frame": 0.045,
+   "ref": "M4 (K10)、I1 (221f, 221h, k20): 明るい枠の外寸 1.21 x 1.01",
+   "refEnd": "R1 (連結面側の窓だけ扉に近い)"
+  },
+  "crewDoor": {
+   "offsetFromDoor": 2.39,
+   "width": 0.68
+  },
+  "bodyBottom": 0.99,
+  "doorSill": 1.16,
+  "doorTop": 2.99,
+  "bandLower": {
+   "orange": [
+    1.64,
+    1.85
+   ],
+   "green": [
+    1.545,
+    1.64
+   ]
+  },
+  "bandUpper": {
+   "ref": "M4 (K10 両端の望遠)、S4、I1 (221h)",
+   "orange": [
+    3.09,
+    3.21
+   ],
+   "bead": {
+    "height": 0.02,
+    "depth": 0.006
+   },
+   "gapToMask": 0.085
+  },
+  "beads": [
+   1.54,
+   1.39,
+   1.24
+  ],
+  "tumblehome": {
+   "startY": 1.9,
+   "bottomWidth": 2.76,
+   "confidence": "provisional",
+   "bottomY": 1.03
+  },
+  "display": {
+   "ref": "窓の寸法と縁: H2 (29枚を正面に補正して実測)。位置: S3, S4, M4",
+   "yCentre": 3.15,
+   "narrow": {
+    "size": [
+     0.715,
+     0.138
+    ],
+    "radius": 0.048
+   },
+   "large": {
+    "size": [
+     0.715,
+     0.198
+    ],
+    "radius": 0.06
+   },
+   "rim": 0.0085,
+   "gapToBand": 0.02,
+   "z": {
+    "kumoha": {
+     "sea": 4.01,
+     "mountain": -8.91
+    },
+    "moha": {
+     "sea": 8.91,
+     "mountain": -8.91
+    },
+    "saha": {
+     "sea": 8.91,
+     "mountain": -8.91
+    },
+    "kuha": {
+     "sea": 8.91,
+     "mountain": -4.01
+    }
+   },
+   "zRef": "窓の中心の真上 (R1)。海側: M1, M4, I1 k17。山側: クモハは K20 本人 (I1 k20)、他の3両は K18 (I1 k18) からの類推"
+  },
+  "speakerGrille": {
+   "width": 0.33,
+   "height": 0.15
+  },
+  "lettering": {
+   "ref": "M3, M4, M6, U1",
+   "digitHeight": 0.0906,
+   "numberCentreFromMidDoor": 2.47,
+   "numberCentreY": 1.312,
+   "depotCentreFromEnd": 0.353,
+   "depotCentreFromCrewDoorFrame": 0.215,
+   "depotY": 1.289,
+   "jrMarkFromEnd": 0.68,
+   "atsMark": {
+    "centreFromMaskEdge": 0.2015,
+    "y": 1.63,
+    "height": 0.081
+   },
+   "cornerMark": {
+    "centreFromMaskEdge": 0.115,
+    "y": 1.1,
+    "height": 0.078
+   },
+   "jrMarkY": 1.325,
+   "jrMarkHeight": 0.11,
+   "jrMarkPlace": "クモハの海側とクハの山側の連結面寄りだけ (R1、R2-402、R2-405。中間車には無い)",
+   "accessMarks": {
+    "ref": "位置と大きさは R1。車いすマークは同じ3次車の 5320 (R2-402) と 5312 (I1 k17) でも確認。ベビーカーマークは R1 からの推定",
+    "fromCentreTowardCab": 5.61,
+    "accessY": 2.7,
+    "pramY": 2.503,
+    "size": 0.18
+   },
+   "numberSideNote": "先頭車は運転台側、中間車は中津川方。両側面とも同じ向き (R1、クハ210-5320)"
+  },
+  "hatch": {
+   "ref": "R1 (LL17 の3両両側面)、R2-402 (クハ210-5320 山側)、M6 (クモハ211-5618)",
+   "fromMidDoorTowardNakatsugawa": 1.74,
+   "beadGapHalf": 0.135
+  },
+  "sill": {
+   "ref": "M4, M6 (外板の下端と奥まった側梁)",
+   "sheetBottom": 1.09,
+   "doorSheetBottom": 1.045,
+   "depth": 0.012
+  },
+  "jointStrip": [
+   2.988,
+   3.018
+  ],
+  "sideLamps": {
+   "ref": "R1 (1px = 1.7 cm)、帯の中の灯は I1 k20 の K20 本人でも確認",
+   "fromCentre": 3.25,
+   "radius": 0.032,
+   "yInBand": 3.15,
+   "yPierLeadingEnd": 2.8,
+   "yPierOtherEnd": 2.7,
+   "bandLamps": {
+    "kumoha": "both",
+    "others": "leading"
+   },
+   "note": "leading = 運転台側、中間車は中津川方。サハは写真がなくモハと同じ数とした。2次車 (R1) と3次車 (R2-402) は丸、1次車 (V1 のクモハ211-5001) は縦長。サハの縦長は同じ1次車からの推定",
+    "capsule": {"size": [0.065, 0.125], "yCentre": 3.118}
+  },
+  "cutoutPlate": {
+   "ref": "I1 k20 (K20), M4, M7",
+   "size": [
+    0.175,
+    0.175
+   ],
+   "yCentre": 2.925
+  }
+ },
+ "front": {
+  "ref": "M3 (クハ210-5315 本人), M1",
+  "confidence": "measured",
+  "windowY": [
+   1.975,
+   3.54
+  ],
+  "windowX": [
+   0.488,
+   1.382
+  ],
+  "orange": [
+   1.535,
+   1.842
+  ],
+  "green": [
+   1.385,
+   1.535
+  ],
+  "maskBottomY": 0.99,
+  "maskDepth": 0.275,
+  "lampCase": {
+   "xCentre": 1.005,
+   "yCentre": 1.69,
+   "size": [
+    0.6,
+    0.267
+   ]
+  },
+  "display": {
+   "ref": "S6 (K20, K3 を正面に補正して実測)",
+   "yCentre": 3.365,
+   "size": [
+    0.62,
+    0.265
+   ],
+   "radius": 0.062,
+   "rim": 0.006
+  },
+  "gangway": {
+   "half": 0.453,
+   "yBottom": 1.005,
+   "sillBottom": 1.13,
+   "sillHalf": 0.353,
+   "yTop": 3.145
+  },
+  "stepBar": {
+   "ref": "M3, M1 (F-9, K1), M6 (PT-cathcher), M7",
+   "xCentre": 0.84,
+   "yTop": 1.155,
+   "yBottom": 1.095,
+   "width": 0.55,
+   "depth": 0.085,
+   "endCut": [
+    0.045,
+    0.03
+   ]
+  },
+  "skirt": {
+   "topY": 0.99,
+   "mainBottomY": 0.34,
+   "bottomY": 0.15,
+   "cutoutHalf": 0.65,
+   "cutoutY": 0.555,
+   "notchHalf": 0.29,
+   "notchY": 0.24,
+   "socketHoleSide": {
+    "kumoha": "+x",
+    "kuha": "-x"
+   },
+   "ref": "M3 (K20 クハ), M1 (K20 クモハ 2012-07-23, K1, F-9), I1 k20, M6 (PT-cathcher 側面), M7",
+   "socketHole": {
+    "x": 0.95,
+    "y": 0.8225,
+    "size": [
+     0.23,
+     0.165
+    ]
+   },
+   "stripHalf": [
+    0.79,
+    1.09
+   ],
+   "faceSetback": 0.245,
+   "lean": 0.085,
+   "plan": {
+    "flatHalf": 0.42,
+    "sweepDeg": 12.4,
+    "cornerRadius": 0.1,
+    "halfWidth": 1.258,
+    "halfWidthAtY": 0.6,
+    "taper": 0.09
+   },
+   "rearEdge": {
+    "setbackTop": 0.675,
+    "slope": 0.16,
+    "cornerRadius": 0.095
+   },
+   "stripSetback": 0.016,
+   "splicePlate": {
+    "half": 0.19,
+    "yTop": 0.236,
+    "yBottom": 0.166
+   },
+   "note": "前面は中央が平らで、|x| 0.42 m から外側が約12度後退 (I1 k20 と M7 の投影解析で一致)。傾きは 1 m あたり 0.085 (M6 の側面の実測、M7 の投影解析)。側面の板は下へ細くなり、左右とも 1 m あたり約 0.09 内側へ寄る (I1 k15・k17・k18、M1 K1・F-9)。下の補助板は別部品で、本体より奥・暗い色 (M3, M1)"
+  },
+  "numberPlate": {
+   "kumoha": {
+    "ref": "M1 (クモハ211-5046 本人、2012-07-23) で高さ、M7 (クモハ210-5044) で左右位置。大きさはクハと同じとした",
+    "xCentre": -0.924,
+    "yCentre": 3.195,
+    "size": [
+     0.404,
+     0.157
+    ]
+   },
+   "kuha": {
+    "ref": "M3 (クハ210-5315 本人) に重ねて実測",
+    "xCentre": -0.949,
+    "yCentre": 3.186,
+    "size": [
+     0.404,
+     0.157
+    ]
+   },
+   "behindGlass": 0.026
+  },
+  "bandNote": "帯の高さは側面のビードとの位置関係 (M6) に合わせた",
+  "jrMark": {
+   "ref": "M3 (クハ210-5315 本人)",
+   "xCentre": 0.905,
+   "yCentre": 3.245,
+   "height": 0.208
+  },
+  "plan": {
+   "ref": "I1 k20 (K20), M7 (クモハ210-5044) の投影解析",
+   "flatHalf": 0.47,
+   "sweep": 0.14,
+   "note": "中央は平面、左右の窓面は約8度後退。腰上の傾きなし"
+  },
+  "windowOutline": [
+   [
+    0.488,
+    1.975
+   ],
+   [
+    1.357,
+    1.975
+   ],
+   [
+    1.382,
+    2.7
+   ],
+   [
+    1.372,
+    3.385
+   ],
+   [
+    0.488,
+    3.54
+   ]
+  ],
+  "darkBelow": {
+   "jrSide": 2.41,
+   "numberSide": 2.12
+  },
+  "panelBottomY": 3.03,
+  "lampWells": {
+   "ref": "M3 (クハ210-5315 本人)",
+   "head": {
+    "x": 0.894,
+    "width": 0.258,
+    "lens": 0.08
+   },
+   "tail": {
+    "x": 1.149,
+    "width": 0.197,
+    "lens": 0.066
+   },
+   "height": 0.205
+  }
+ },
+ "roof": {
+  "ref": "M4, M5",
+  "confidence": "measured",
+  "aircon": {
+   "z": [
+    3.0,
+    -3.47
+   ],
+   "length": 2.43,
+   "topY": 3.97
+  },
+  "ventilator": {
+   "length": 0.7,
+   "height": 0.2,
+   "z": {
+    "kumoha": [
+     6.16,
+     -0.3,
+     -9.18
+    ],
+    "moha": [
+     6.17,
+     -0.27,
+     -6.7
+    ],
+    "saha": [
+     6.17,
+     -0.27,
+     -6.7
+    ],
+    "kuha": [
+     6.18,
+     -0.23,
+     -6.72
+    ]
+   }
+  },
+  "pantograph": {
+   "z": -6.6,
+   "kneeToward": "+z",
+   "type": "C-PS27A"
+  },
+  "arrester": {
+   "z": -5.33
+  },
+  "radioAntenna": {
+   "kumoha": 7.97,
+   "kuha": -7.97
+  },
+  "whistle": {
+   "kumoha": 8.8,
+   "kuha": -8.8
+  }
+ }
+}

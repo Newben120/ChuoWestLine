@@ -1,0 +1,269 @@
+{
+  "schema": "k20-displays/2",
+  "note": "幕式の収録コマは、神領車両区の211系5000番台の設定表 (REFERENCES.md の T1) にある内容だけ。no は実車のコマ番号。photo は同じコマの実車写真で字形と間隔を直接確かめた窓の種類 (narrow=細長い幕、large=大型幕、front=前面)。空の配列は、内容は設定表で確認済み、文字と間隔は他のコマの実測値から組んだもの。",
+  "unconfirmed": {
+    "setTable": "設定表は神領の他編成 (K3, K13, K116, H6) の調査。K20 本人の表ではない。",
+    "skippedFrames": "収録していないコマは飛ばして巻く。実車はその間のコマも通過する。",
+    "rollSpeed": "幕の巻取り速度は未確認。",
+    "sectionRapidLed": "区間快速の3色LED表示は、211系5000番台の資料が見つかっていない。",
+    "composedFrames": "photo が空のコマは、そのコマ自体の写真で未確認。"
+  },
+  "default": {"service": "rapid", "destination": "tajimi", "frontMode": "service"},
+  "services": [
+    {"id": "local", "ja": "普通", "ref": "前面: M1 (K1)、字形は U2。側面と LED は行先だけ (T1, H2)"},
+    {"id": "rapid", "ja": "快速", "ground": "blue", "led": "kaisoku", "ref": "前面: S6 (K20 本人)、F1。側面: H2。LED: L1"},
+    {"id": "section-rapid", "ja": "区間快速", "ground": "green", "led": null, "ref": "前面: F1。側面: H2 (亀山)。LED は未確認"},
+    {"id": "deadhead", "ja": "回送", "ref": "側面: H2。LED: L1。前面の文字の大きさは未確認"}
+  ],
+  "destinations": [
+    {"id": "nagoya", "ja": "名古屋", "latin": "Nagoya"},
+    {"id": "jinryo", "ja": "神領", "latin": "Jinryō"},
+    {"id": "kozoji", "ja": "高蔵寺", "latin": "Kōzōji"},
+    {"id": "tajimi", "ja": "多治見", "latin": "Tajimi"},
+    {"id": "tokishi", "ja": "土岐市", "latin": "Tokishi"},
+    {"id": "mizunami", "ja": "瑞浪", "latin": "Mizunami"},
+    {"id": "nakatsugawa", "ja": "中津川", "latin": "Nakatsugawa"},
+    {"id": "setoguchi", "ja": "高蔵寺▶瀬戸口", "front": "瀬戸口", "latin": "Setoguchi"},
+    {"id": "kuwana", "ja": "桑名", "latin": "Kuwana"},
+    {"id": "yokkaichi", "ja": "四日市", "latin": "Yokkaichi"},
+    {"id": "kameyama", "ja": "亀山", "latin": "Kameyama"}
+  ],
+  "colors": {
+    "note": "reflect = 外光で見える印刷の色、glow = 裏から照らしたときの色。H2 と F1 の写真で実測した傾向から決めた値。",
+    "reflect": {
+      "paper": "#e6e7da",
+      "ink": "#25335a",
+      "blue": "#1a549b",
+      "green": "#4b9126",
+      "white": "#eceee6",
+      "front-paper": "#dde3da",
+      "front-ink": "#2a3a62",
+      "front-blue": "#1768b9",
+      "front-green": "#4f9e2e",
+      "front-white": "#f0f0ec"
+    },
+    "glow": {
+      "paper": "#fffdf2",
+      "ink": "#26396c",
+      "blue": "#0a5ec6",
+      "green": "#4fa10c",
+      "white": "#fdfdf6",
+      "front-paper": "#fbfdf6",
+      "front-ink": "#2a4684",
+      "front-blue": "#0f6fd2",
+      "front-green": "#55b01c",
+      "front-white": "#fdfdf8"
+    }
+  },
+  "roll": {
+    "framesPerSecond": 1.4,
+    "side": [
+      {"no": 1, "service": "deadhead", "destination": null, "photo": ["narrow", "large"]},
+      {"no": 20, "service": "local", "destination": "nagoya", "photo": ["narrow", "large"]},
+      {"no": 27, "service": "local", "destination": "jinryo", "photo": ["narrow"]},
+      {"no": 28, "service": "local", "destination": "kozoji", "photo": ["narrow", "large"]},
+      {"no": 29, "service": "local", "destination": "tajimi", "photo": ["narrow", "large"]},
+      {"no": 30, "service": "local", "destination": "tokishi", "photo": ["narrow", "large"]},
+      {"no": 31, "service": "local", "destination": "mizunami", "photo": ["narrow", "large"]},
+      {"no": 33, "service": "local", "destination": "nakatsugawa", "photo": ["narrow", "large"]},
+      {"no": 39, "service": "rapid", "destination": "tajimi", "photo": ["narrow", "large"]},
+      {"no": 40, "service": "rapid", "destination": "tokishi", "photo": []},
+      {"no": 41, "service": "local", "destination": "kuwana", "photo": ["large"]},
+      {"no": 42, "service": "local", "destination": "yokkaichi", "photo": ["large"]},
+      {"no": 43, "service": "local", "destination": "kameyama", "photo": ["large"]},
+      {"no": 45, "service": "rapid", "destination": "kameyama", "photo": []},
+      {"no": 47, "service": "rapid", "destination": "nagoya", "photo": ["narrow", "large"]},
+      {"no": 51, "service": "rapid", "destination": "mizunami", "photo": ["narrow", "large"]},
+      {"no": 52, "service": "rapid", "destination": "nakatsugawa", "photo": ["narrow", "large"]},
+      {"no": 63, "service": "local", "destination": "setoguchi", "photo": ["narrow", "large"]},
+      {"no": 66, "service": "section-rapid", "destination": "nagoya", "photo": []},
+      {"no": 67, "service": "section-rapid", "destination": "kuwana", "photo": []},
+      {"no": 68, "service": "section-rapid", "destination": "yokkaichi", "photo": []},
+      {"no": 69, "service": "section-rapid", "destination": "kameyama", "photo": ["narrow"]},
+      {"no": 70, "service": "rapid", "destination": "yokkaichi", "photo": []}
+    ],
+    "front": [
+      {"no": 1, "service": "deadhead", "photo": []},
+      {"no": 3, "service": "local", "photo": ["front"]},
+      {"no": 5, "service": "rapid", "photo": ["front"]},
+      {"no": 6, "service": "section-rapid", "photo": ["front"]},
+      {"no": 11, "destination": "nagoya", "photo": ["front"]},
+      {"no": 12, "destination": "setoguchi", "photo": []},
+      {"no": 13, "destination": "tokishi", "photo": []},
+      {"no": 14, "destination": "kameyama", "photo": ["front"]},
+      {"no": 15, "destination": "yokkaichi", "photo": []},
+      {"no": 17, "destination": "kozoji", "photo": ["front"]},
+      {"no": 18, "destination": "tajimi", "photo": ["front"]},
+      {"no": 19, "destination": "mizunami", "photo": []},
+      {"no": 20, "destination": "nakatsugawa", "photo": []}
+    ]
+  },
+  "types": {
+    "roll-narrow": {
+      "kind": "roll",
+      "label": "細長い幕式",
+      "size": [0.715, 0.138],
+      "ref": "H2 (14枚を正面に補正して実測)",
+      "edge": {"color": "20,24,20", "top": 0.3, "bottom": 0.1, "side": 0.15, "reach": [0.06, 0.16]},
+      "lamp": {"ends": {"x": 0.05, "size": [0.06, 0.24], "level": 0.72}, 
+        "x": [
+          [0, 0.34],
+          [0.06, 0.42],
+          [0.12, 0.6],
+          [0.2, 0.8],
+          [0.3, 0.94],
+          [0.42, 1],
+          [0.58, 1],
+          [0.7, 0.95],
+          [0.8, 0.85],
+          [0.88, 0.68],
+          [0.94, 0.5],
+          [1, 0.36]
+        ],
+        "y": [[0, 0.88], [0.12, 0.95], [0.25, 1], [0.8, 1], [1, 0.95]]
+      },
+      "layout": {
+        "split": 0.402,
+        "service": {
+          "rapid": [[0.102, 0.266, 0.203, 0.722], [0.2465, 0.266, 0.3765, 0.722]],
+          "section-rapid": [[0.089, 0.276, 0.172, 0.724], [0.157, 0.276, 0.24, 0.724], [0.226, 0.276, 0.305, 0.724], [0.289, 0.276, 0.383, 0.724]],
+          "deadhead": [[0.177, 0.232, 0.314, 0.826], [0.686, 0.203, 0.841, 0.841]]
+        },
+        "slant": {"section-rapid": 0.013},
+        "destination": {
+          "y": 0.415,
+          "alone": {"2": {"x": [0.2435, 0.7621], "cell": [0.1518, 0.5175]}, "3": {"x": [0.1982, 0.5019, 0.8017], "cell": [0.1577, 0.5304]}},
+          "withService": {"2": {"x": [0.5168, 0.8302], "cell": [0.1573, 0.515]}, "3": {"x": [0.494, 0.6705, 0.8396], "cell": [0.1324, 0.5212]}}
+        },
+        "boxes": {
+          "setoguchi": [
+            [0.0815, 0.163, 0.1965, 0.674],
+            [0.227, 0.163, 0.347, 0.675],
+            [0.377, 0.169, 0.487, 0.668],
+            [0.504, 0.306, 0.546, 0.565],
+            [0.5615, 0.237, 0.6505, 0.636],
+            [0.677, 0.245, 0.759, 0.623],
+            [0.7935, 0.261, 0.8645, 0.599]
+          ]
+        },
+        "romaji": {"baseline": 0.853, "capHeight": 0.139, "stretch": 0.975, "alone": 0.502, "withService": 0.668, "at": {"setoguchi": 0.48}}
+      }
+    },
+    "roll-large": {
+      "kind": "roll",
+      "label": "大型幕式",
+      "size": [0.715, 0.198],
+      "ref": "H2 (15枚を正面に補正して実測)",
+      "edge": {"color": "20,24,20", "top": 0.3, "bottom": 0.1, "side": 0.15, "reach": [0.06, 0.12]},
+      "lamp": {"ends": {"x": 0.05, "size": [0.06, 0.24], "level": 0.72}, 
+        "x": [
+          [0, 0.34],
+          [0.06, 0.42],
+          [0.12, 0.6],
+          [0.2, 0.8],
+          [0.3, 0.94],
+          [0.42, 1],
+          [0.58, 1],
+          [0.7, 0.95],
+          [0.8, 0.85],
+          [0.88, 0.68],
+          [0.94, 0.5],
+          [1, 0.36]
+        ],
+        "y": [[0, 0.7], [0.1, 0.8], [0.28, 1], [0.72, 1], [0.93, 0.86], [1, 0.78]]
+      },
+      "layout": {
+        "split": 0.384,
+        "service": {
+          "rapid": [[0.0693, 0.2865, 0.1768, 0.7315], [0.2205, 0.2865, 0.3585, 0.7315]],
+          "section-rapid": [
+            [0.0575, 0.2865, 0.146, 0.7315],
+            [0.13, 0.2865, 0.2185, 0.7315],
+            [0.2035, 0.2865, 0.288, 0.7315],
+            [0.271, 0.2865, 0.371, 0.7315]
+          ],
+          "deadhead": [[0.1505, 0.202, 0.3555, 0.84], [0.63, 0.179, 0.872, 0.874]]
+        },
+        "slant": {"section-rapid": 0.014},
+        "destination": {
+          "y": 0.405,
+          "alone": {"2": {"x": [0.268, 0.73], "cell": [0.1776, 0.5309]}, "3": {"x": [0.2084, 0.5013, 0.789], "cell": [0.1861, 0.5342]}},
+          "withService": {"2": {"x": [0.5333, 0.8549], "cell": [0.1785, 0.533]}, "3": {"x": [0.4859, 0.6743, 0.8576], "cell": [0.1653, 0.4857]}}
+        },
+        "boxes": {
+          "setoguchi": [
+            [0.0665, 0.164, 0.2095, 0.646],
+            [0.219, 0.165, 0.369, 0.652],
+            [0.379, 0.171, 0.517, 0.647],
+            [0.541, 0.306, 0.601, 0.556],
+            [0.6205, 0.24, 0.7275, 0.626],
+            [0.737, 0.252, 0.835, 0.611],
+            [0.85, 0.266, 0.936, 0.59]
+          ]
+        },
+        "romaji": {"baseline": 0.873, "capHeight": 0.12, "stretch": 0.99, "alone": 0.5, "withService": 0.679, "at": {"setoguchi": 0.503}}
+      }
+    },
+    "led-3color": {
+      "kind": "led",
+      "label": "3色LED式",
+      "size": [0.715, 0.138],
+      "ref": "L1 (17表示、33枚を素子ごとに読み取り)",
+      "matrix": {"columns": 118, "rows": 16},
+      "area": [0.971, 0.682],
+      "intervalSeconds": 3,
+      "note": "見えている範囲は 118×16 個。素子の間隔 5.885 mm。切替間隔 3 秒は L2。",
+      "japanese": {
+        "alone": {"2": [26, 74], "3": [12, 50, 88]},
+        "withService": {"2": [43, 86], "3": [44, 69, 94]},
+        "box": [4, 1],
+        "columns": {"setoguchi": [4, 24, 43, 63, 68, 85, 102]}
+      },
+      "english": {
+        "row": 2,
+        "centre": 59,
+        "withServiceCentre": 72,
+        "box": [5, 2],
+        "start": {"Nagoya": 35, "Kōzōji": 38, "Jinryō": 38, "Tokishi": 31, "Mizunami": 29, "Kameyama": 29},
+        "columns": {"Nagoya": [0, 8, 16, 24, 33, 41]}
+      },
+      "photo": [
+        "deadhead",
+        "local/nagoya",
+        "local/jinryo",
+        "local/kozoji",
+        "local/tajimi",
+        "local/tokishi",
+        "local/mizunami",
+        "local/kuwana",
+        "local/yokkaichi",
+        "local/kameyama",
+        "local/setoguchi",
+        "rapid/nagoya",
+        "rapid/mizunami",
+        "rapid/nakatsugawa"
+      ],
+      "palette": {"red": "#ff1226", "green": "#46d84c", "orange": "#ff7808", "unlit": "#2b2d30", "panel": "#0e0f11"}
+    },
+    "front": {
+      "kind": "roll",
+      "label": "前面幕",
+      "size": [0.62, 0.265],
+      "ref": "S6 (K20 本人), F1 (同じ形の幕の現物)",
+      "edge": {"color": "112,112,116", "top": 0.6, "bottom": 0.5, "side": 0.6, "reach": [0.1, 0.2], "ref": "S6 (K20 の快速の幕は縁に向かって灰色に沈む)"},
+      "layout": {
+        "service": {
+          "rapid": [[0.139, 0.236, 0.412, 0.766], [0.542, 0.24, 0.891, 0.772]],
+          "local": [[0.115, 0.247, 0.395, 0.786], [0.605, 0.247, 0.884, 0.803]],
+          "section-rapid": [[0.066, 0.224, 0.271, 0.784], [0.299, 0.224, 0.512, 0.784], [0.534, 0.224, 0.738, 0.784], [0.77, 0.224, 0.955, 0.784]],
+          "deadhead": [[0.115, 0.247, 0.395, 0.786], [0.605, 0.247, 0.884, 0.803]]
+        },
+        "destination": {
+          "y": 0.365,
+          "alone": {"2": {"x": [0.2616, 0.756], "cell": [0.277, 0.541]}, "3": {"x": [0.194, 0.508, 0.8155], "cell": [0.29, 0.541]}}
+        },
+        "romaji": {"baseline": 0.918, "capHeight": 0.213, "stretch": 1, "alone": 0.505}
+      }
+    }
+  }
+}

@@ -7,3 +7,10 @@
 - 走らせる車両: [211系5000番台 K20編成](https://github.com/Newben120/211-5000-Tokai)、[383系 A4編成](https://github.com/Newben120/383-Tokai)
 
 現状は `STATUS.json`、仕様は `CONTRACT.md`、資料は `REFERENCES.md`、未確認の点は `KNOWN_ISSUES.md`。
+
+## 動かし方
+```
+npm install
+npm run dev
+```
+地図データから作り直す時は、Python の numpy、scipy、shapely、networkx、pillow、mapbox-vector-tile を入れて、`tools/fetch.py`、`tools/build_route.py`、`tools/build_terrain.py` の順に実行する。

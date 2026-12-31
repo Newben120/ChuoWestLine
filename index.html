@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>中央西線 千種〜高蔵寺</title>
+<link rel="stylesheet" href="/src/viewer/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D表示"></canvas>
+<div id="load" role="status"><p>読み込み中</p><progress max="1" value="0"></progress></div>
+<header>
+  <p id="train"></p>
+  <p id="next"></p>
+</header>
+<nav id="views" aria-label="視点"></nav>
+<section id="desk" aria-label="運転状況">
+  <ol id="stops"></ol>
+  <div id="meters">
+    <p class="big"><output id="speed">0</output><span>km/h</span></p>
+    <p><span>ハンドル</span><output id="handle">B3</output></p>
+    <p><span>BC圧</span><output id="bc">0</output><span>kPa</span></p>
+    <p><span>状態</span><output id="state"></output></p>
+  </div>
+  <div id="tools"></div>
+</section>
+<script type="module" src="/src/viewer/main.js"></script>
+</body>
+</html>

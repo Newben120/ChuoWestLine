@@ -3,5 +3,5 @@
   "phase": "準備",
   "done": ["時代・区間・作り込みの配分・座標の仕様書"],
   "next": "地図データの取得と、線路の中心線・曲線・勾配の作成",
-  "waitingFor": "地図データのサイトへの接続許可"
+  "waitingFor": "ChuoWestLine への GitHub の書き込み許可 (Claude GitHub App)"
 }

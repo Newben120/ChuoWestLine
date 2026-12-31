@@ -167,6 +167,8 @@ export class Catenary {
         if (gap > 5.4 && stands.at(-1) - mid > 13 && mid - b > 9 && a - b > SPAN) stands.push(mid);
       }
       stands.push(b);
+      const read = main && this.data.stands[u.s];
+      if (read) stands.splice(1, stands.length - 2, ...read);
       stands.forEach((x) => pole('pole_concrete', x, 0));
       for (let i = 0; i < stands.length - 1; i++) {
         const l = stands[i], r = stands[i + 1];

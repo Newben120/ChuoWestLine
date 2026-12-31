@@ -82,12 +82,9 @@ def build():
 
     # ---- way up: stairs from the west, moving stairs from the east, lift under the building
     for P, o0, o1, face in ((p1, 5.0, 7.5, -1), (p2, -12.55, -15.05, 1)):
-        S.block(11234, 11250, o0, o1)
-        S.stairs(11234, 11240.4, o0, o1, H, H + 3.25)
-        slab(st, 0, 11240.4, 11241.9, min(o0, o1), max(o0, o1), H + 3.0, H + 3.25, 'tile_grey')
-        S.stairs(11241.9, 11248.3, o0, o1, H + 3.25, DECK)
+        line = S.climb(11234, 11248.3, o0, o1, H, DECK)
         slab(st, 0, 11248.3, 11252.2, min(o0, o1), max(o0, o1), DECK - 0.25, DECK, 'tile_grey')
-        stair_case(S, o0, o1)
+        S.housing([*line, (11252, DECK)], o0, o1, 11237.6)
         e = (o0 + o1) / 2
         for g, k in ((-0.62, 'plastic_blue'), (0.62, 'plastic_red')):
             S.escalator(11301.5, 11288.2, e + g, H, DECK, belt=k)
@@ -174,39 +171,6 @@ def build():
         for level in (0, 1):
             st.sweep(level, 11231, 11256, lambda s: (lambda o: [(o - 0.05, H + 0.002), (o + 0.05, H + 0.002), (o + 0.05, H + 0.006), (o - 0.05, H + 0.006)])(P.edges(s)[side] + g * 2.35), 'mesh_green')
     S.save()
-
-
-def stair_case(S, o0, o1):
-    """Slanting housing of the stairs: glass between pale frames, a sheet roof of grey metal."""
-    st = S.st
-    lo, hi = min(o0, o1) - 0.12, max(o0, o1) + 0.12
-    pts = [(11234.0, H), (11240.4, H + 3.25), (11241.9, H + 3.25), (11248.3, DECK), (11252, DECK)]
-    for o in (lo, hi):
-        S.panel([(s, o) for s, _ in pts], [h - 0.42 for _, h in pts], [h + 0.62 for _, h in pts], 'panel_white', 0.10, 'aluminium')
-        for level in (0, 1):
-            for (a, h), (b, k) in zip(pts, pts[1:]):
-                p = st.part(level, (a + b) / 2)
-                up = min(2.75, 99)
-                n = max(1, round((b - a) / 1.55))
-                for i in range(n):
-                    u, v = i / n, (i + 1) / n
-                    q = [(a + (b - a) * t, h + (k - h) * t) for t in (u, v)]
-                    roof = [max(y + up, 4.0) for _, y in q]
-                    if q[1][0] < 11237.5:
-                        continue
-                    flat(p, [st.point(q[0][0], o, q[0][1] + 0.67), st.point(q[1][0], o, q[1][1] + 0.67), st.point(q[1][0], o, roof[1]), st.point(q[0][0], o, roof[0])], 'glass')
-                    p.rod(st.point(q[1][0], o, q[1][1] + 0.6), st.point(q[1][0], o, roof[1]), 0.035, 'steel_white', 4)
-    for level in (0, 1, 2):
-        line = [(11237.6, H + 1.83 + 2.75), (11240.4, H + 3.25 + 2.75), (11241.9, H + 3.25 + 2.75), (11248.3, DECK + 2.75), (11252, DECK + 2.75)]
-        for (a, h), (b, k) in zip(line, line[1:]):
-            p = st.part(level, (a + b) / 2)
-            c = [st.point(a, lo - 0.25, h), st.point(b, lo - 0.25, k), st.point(b, hi + 0.25, k), st.point(a, hi + 0.25, h)]
-            p.loft([[v - UP * 0.02 for v in c], [v + UP * 0.14 for v in c]], 'panel_white')
-            if level < 2:
-                ribs(p, c[0] + UP * 0.15, c[1] + UP * 0.15, c[3] - c[0], 'panel_grey', 0.42, 0.03)
-        p = st.part(level, 11238)
-        for o in (lo - 0.2, hi + 0.2):                                      # pale frames at the lower end
-            p.box((0, (H + 5.4) / 2, 0), (0.16, 5.4 - H, 0.3), 'panel_white', matrix=st.frame(11237.7, o, 0.55))
 
 
 def over(S, p1, p2):

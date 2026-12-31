@@ -34,8 +34,8 @@ function weathered(m, key) {
         float run = mix(texture2D(spots, vec2(side.x / 1.7, side.y / 14.0)).r, 0.5, up);             // streaks of rain
         diffuseColor.rgb *= 1.0 + vColor.a * (1.05 * (big - 0.5) + 0.55 * (fine - 0.5) + 0.75 * (run - 0.5));`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', /* glsl */ `
-        float under = clamp(-inverseTransformDirection(normal, viewMatrix).y, 0.0, 1.0);
-        reflectedLight.indirectDiffuse *= 1.0 + under * vec3(1.55, 1.40, 1.18);                     // light thrown back by the ground onto roofs and beams from below`);
+        float rises = inverseTransformDirection(normal, viewMatrix).y;                              // light thrown back by the ground onto roofs and beams from below, and onto what stands
+        reflectedLight.indirectDiffuse *= 1.0 + max(-rises, 0.0) * vec3(1.55, 1.40, 1.18) + (1.0 - abs(rises)) * vec3(0.52, 0.42, 0.26);`);
   };
   m.customProgramCacheKey = () => key;
   return m;

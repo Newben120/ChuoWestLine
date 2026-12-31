@@ -263,7 +263,7 @@ def notices(atlas):
         text(d, (w * 0.5, h * 0.80), '全面禁煙', 'bold', w * 0.2, INK)
         text(d, (w * 0.5, h * 0.92), 'No Smoking', 'gothic', w * 0.12, INK)
     atlas.draw('nosmoking', 130, 176, smoke)
-    for n in range(1, 5):
+    for n in range(1, 7):
         atlas.draw(f'plate{n}', 96, 96, lambda d, w, h, n=n: (box(d, 0, 0, w, h, (246, 246, 242)), text(d, (w / 2, h * 0.48), str(n), 'bold', h * 0.86, INK)))
     for n in range(1, 11):
         def car(d, w, h, n=n):

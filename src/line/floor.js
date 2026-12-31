@@ -177,6 +177,20 @@ const DRAW = /* glsl */ `
       return y;
     }
 
+    if (kind > 7.5) {                                                   // corrugated slates; p.x runs along the track, across the waves
+      float low = kind > 8.5 ? 1.0 : 0.0, row = floor(p.y / 1.65), col = floor(p.x / 0.78 + 0.5 * mod(row, 2.0));
+      float a = p.x * 6.28319 / 0.13, seen = 1.0 - smoothstep(0.03, 0.075, w.x);
+      float id = hash1(vec2(row + 11.0, col));
+      vec3 c = mix(vec3(0.175, 0.165, 0.145), vec3(0.215, 0.180, 0.130), low) * (0.86 + 0.26 * id) * (1.0 + 0.7 * mid + 0.5 * fine);
+      float damp = smoothstep(0.02, 0.28, texture2D(spots, vec2(p.x / 1.9, p.y / 8.0)).r - 0.5);
+      c = mix(c, c * mix(vec3(0.62), vec3(0.50, 0.42, 0.32), low), damp * 0.8);
+      c *= 1.0 - seen * mix(0.28, 0.40, low) * (0.5 - 0.5 * cos(a + 3.14159 * low));     // less light down in the waves
+      c *= 1.0 - 0.55 * (1.0 - smoothstep(0.004, 0.02 + w.y, mod(p.y, 1.65)));           // where one sheet lies on the next
+      c *= 1.0 - 0.35 * every(p.x + 0.39 * mod(row, 2.0), w.x, 0.78, 0.007);
+      slope.x += seen * 0.62 * sin(a);
+      return c;
+    }
+
     // tiles of stairs and passages
     float t = kind < 6.5 ? 0.30 : 0.15;
     vec2 m = floor(p / t);
@@ -216,7 +230,7 @@ export function floorMaterial() {
           normal = normalize(normal - rise.x * across_ - rise.y * along_);
         }`)
       .replace('#include <aomap_fragment>', /* glsl */ `
-        float air = kind_ < 1.5 ? mix(1.0, mix(1.35, 1.02, smoothstep(0.0, 1.5, vPlace.x)), roofed) : kind_ < 3.5 ? 1.0 - 0.45 * smoothstep(0.1, 1.6, vPlace.x) : 0.85;
+        float air = kind_ < 1.5 ? mix(1.0, mix(1.35, 1.02, smoothstep(0.0, 1.5, vPlace.x)), roofed) : kind_ < 3.5 ? 1.0 - 0.45 * smoothstep(0.1, 1.6, vPlace.x) : kind_ > 8.5 ? 1.5 : 0.85;
         reflectedLight.indirectDiffuse *= mix(vec3(1.0), vec3(1.26, 1.04, 0.80), max(roofed, step(1.5, kind_) * 0.6));   // under a roof the blue of the sky is not seen
         reflectedLight.indirectDiffuse *= air;
         reflectedLight.indirectSpecular *= air;`);

@@ -23,6 +23,7 @@ import { Rails } from '../line/rails.js';
 import { Scenery } from '../line/scenery.js';
 import { Signage } from '../line/signage.js';
 import { Boards } from '../line/boards.js';
+import { Pits } from '../line/pits.js';
 import { Structures } from '../line/structures.js';
 import { Signals } from '../train/signals.js';
 import { Conductor, Driver } from '../train/crew.js';
@@ -82,7 +83,7 @@ class Pace {
 class App {
   constructor() {
     this.coarse = matchMedia('(pointer: coarse)').matches;
-    this.renderer = new WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({ canvas: $('view'), antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -138,7 +139,8 @@ class App {
     });
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
     this.boards = new Boards(scenery.sets);
-    this.world.add(this.boards.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group);
+    this.pits = new Pits(scenery.sets, ground.group);
+    this.world.add(this.boards.group, this.pits.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line, scenery.sets);
     this.cameras = new Cameras(this, $('view'));
@@ -325,6 +327,7 @@ class App {
     }
     this.rails.update(eye, this.still ? 40 : 3);
     this.structures.update(eye);
+    this.pits.update(eye);
     this.boards.update(this.fleet.plans, this.fleet.now, eye);
     this.signage.update(eye, this.renderer);
     const strung = this.catenary.update(eye, this.still ? 60 : 1);

@@ -119,6 +119,13 @@ MATS = {
     'glow_green': ((0.05, 1.0, 0.45), 0.0, 0.5),
     'glow_red': ((1.0, 0.05, 0.03), 0.0, 0.5),
     'glow_orange': ((1.0, 0.42, 0.05), 0.0, 0.5),
+    'expressway_green': ((0.040, 0.48, 0.33), 0.1, 0.55),
+    'tile_pale': ((0.52, 0.53, 0.525), 0.0, 0.6),           # large pale tiles round the ways down
+    'tile_pit': ((0.62, 0.47, 0.33), 0.0, 0.7),             # grey tiles as lamps light them, below the platforms
+    'tile_brick': ((0.30, 0.105, 0.062), 0.0, 0.75),        # red brown tiles of Chikusa and Ozone
+    'frosted': ((0.44, 0.56, 0.51), 0.0, 0.5),
+    'slate_under': ((0.27, 0.235, 0.185), 0.0, 0.92),       # old corrugated slates seen from below
+    'slate_roof': ((0.22, 0.205, 0.18), 0.0, 0.92),
     'line_white': ((0.60, 0.59, 0.56), 0.0, 0.85),          # lines on the platform
     'seat_brown': ((0.17, 0.088, 0.055), 0.0, 0.5),
     'roof_dark': ((0.16, 0.165, 0.17), 0.2, 0.55),

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, Vector3 } from 'three';
+import { leavesOpenings } from './pits.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawShade, light } from './shade.js';
 import { layers, mottle, pixels } from './textures.js';
@@ -21,7 +22,7 @@ export class Ground {
     this.group.name = 'ground';
     this.detail = mottle(256, 5);
     this.soils = soils;
-    this.water = new MeshStandardMaterial({ color: 0x4a5f58, roughness: 0.12, metalness: 0, envMapIntensity: 1.1 });
+    this.water = leavesOpenings(new MeshStandardMaterial({ color: 0x4a5f58, roughness: 0.12, metalness: 0, envMapIntensity: 1.1 }));
     const one = (...rgb) => Object.assign(new DataTexture(new Uint8Array([...rgb, 255]), 1, 1), { needsUpdate: true });
     this.plain = this.#earth([one(0, 0, 0), one(90, 90, 90), one(130, 128, 128), one(255, 255, 255)]);
     this.chunks = manifest.chunks.map((c) => this.#chunk(c));
@@ -44,7 +45,7 @@ export class Ground {
 
   /** Material of the ground of one square, from its three pictures of the cover. */
   #earth(cover) {
-    const m = new MeshStandardMaterial({ roughness: 0.96 });
+    const m = leavesOpenings(new MeshStandardMaterial({ roughness: 0.96 }));
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, wind, light, { coverD: { value: cover[3] }, spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] }, coverC: { value: cover[2] } });
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;\nvarying vec2 vScene;')
@@ -149,7 +150,7 @@ export class Ground {
 
   #chunk(c) {
     const { chunk, pad, margin } = this.manifest;
-    const node = new Group();
+    const node = Object.assign(new Group(), { renderOrder: 2 });            // after the openings in it (pits.js)
     node.position.set(c.c[0] * chunk, 0, c.c[1] * chunk);
     const raw = new Uint16Array(this.bytes, c.v[0], c.v[1] * 3);
     const n = c.v[1];
@@ -323,7 +324,7 @@ export class Ground {
             parts[g.materialIndex].push(own.translate((c.c[0] - o.c[0]) * chunk, 0, (c.c[1] - o.c[1]) * chunk));
           }
         }
-        b.mesh = new Group();
+        b.mesh = Object.assign(new Group(), { renderOrder: 2 });
         b.mesh.position.set(o.c[0] * chunk, 0, o.c[1] * chunk);
         parts.forEach((list, i) => { if (list.length) b.mesh.add(new Mesh(mergeGeometries(list), i ? this.water : this.plain)); });
         this.group.add(b.mesh);

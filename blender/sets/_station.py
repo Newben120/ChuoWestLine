@@ -18,13 +18,13 @@ from lib.kit import ROOT
 from lib.sets import Set
 
 from . import _station_art as art
-from ._station_east import UP, flat, ibeam, ribs, tone
+from ._station_east import UP, flat, ibeam, ribs, slab, tone
 
 SECTION = json.load(open(os.path.join(ROOT, 'data', 'section.json')))
 H = SECTION['platformHeight']['value']
 EDGE = 1.56
 LAYOUT = {'east': 0, 'chikusa': 1, 'ozone': 2, 'shin': 3, 'kachigawa': 4}
-FLOOR, END, BLOCKS, CONCRETE, DOTS, BARS, TREAD, TILES = range(8)         # kinds of the drawn surfaces, see src/line/floor.js
+FLOOR, END, BLOCKS, CONCRETE, DOTS, BARS, TREAD, TILES, SLATES, SLATES_BELOW = range(10)         # kinds of the drawn surfaces, see src/line/floor.js
 LEVELS = (0, 1, 2)
 DOORS = (3.7, 10.0, 16.3)                                               # middle of the doors behind the nose or the front end of a car
 
@@ -91,6 +91,8 @@ class Station:
     def __init__(self, name, title, s0, s1, numbers, runs=True):
         """numbers: track number -> track; runs: the lower row of the boards is a running text (else the train after the next)."""
         self.numbers, self.runs = numbers, runs
+        self.h = H                                                       # top of the platform one works on, above the down rail
+        self.holes = []                                                  # openings in the ground
         self.st = Set(name, s0, s1)
         self.atlas = Atlas(2048)
         self.title = title
@@ -113,7 +115,7 @@ class Station:
         self.st.save(self.atlas, ao=ao)
         path = os.path.join(ROOT, 'build', 'sets', f'{self.st.name}.json')
         info = json.load(open(path))
-        info.update(blocks=self.blocks, live=self.live, station=self.title, numbers=self.numbers, runs=self.runs)
+        info.update(blocks=self.blocks, live=self.live, station=self.title, numbers=self.numbers, runs=self.runs, holes=self.holes)
         json.dump(info, open(path, 'w'))
 
     # pictures are placed on the sheet last, so whatever needs their places waits
@@ -182,7 +184,7 @@ class Station:
             deep, back = (0.16, 0.10) if on else (0.0, 0.0)
             for level in LEVELS:
                 line = lambda o, h, d: (lambda s: (E(s) + g * o, P.top(s) + h, d))
-                order = (lambda x, y: (x, y)) if g > 0 else (lambda x, y: (y, x))
+                order = (lambda x, y: (y, x)) if g > 0 else (lambda x, y: (x, y))
                 if on:
                     self.strip(level, a, b, *order(line(0, -deep, deep), line(0, 0, 0)), CONCRETE, k, 0.62)
                     if level < 2:
@@ -215,13 +217,13 @@ class Station:
                 a, b, long = a - d, b + d, (b - a).length + 0.3
                 self.st.part(level, (s0 + s1) / 2).drawn([(a - n, (0, 0)), (b - n, (0, long)), (b + n, (0.3, long)), (a + n, (0.3, 0))], (kind / 10, 0, 0.5, 0))
 
-    def doors(self, P, side, front, way, lines=2.0, start=1.55, cars=10, bent=0.0):
+    def doors(self, P, side, front, way, lines=2.0, start=1.55, cars=10, bent=0.0, places=None):
         """For every door of a train of ten cars: a numbered disc on the edge slab and two white lines behind the blocks. front: place (s) of the nose; way: 1 when the
         train looks toward Nakatsugawa. side 0: left edge. bent: the inner half of the lines turns aside by so many metres."""
         if 'd1' not in self.atlas.items:
             art.door_numbers(self.atlas)
         g = -1 if side == 0 else 1
-        spots = [(3 * c + d + 1, front - way * (20 * c + DOORS[d])) for c in range(cars) for d in range(3)]
+        spots = places or [(3 * c + d + 1, front - way * (20 * c + DOORS[d])) for c in range(cars) for d in range(3)]
         spots = [(n, s) for n, s in spots if P.use[0] + 0.6 < s < P.use[1] - 0.6]
         self.live.append({'kind': 'doors', 'platform': P.spec['id'], 'side': side, 'places': [round(s, 2) for _, s in spots]})
 
@@ -244,7 +246,7 @@ class Station:
 
     # ------------------------------------------------------------ roofs
 
-    def canopy(self, spans, profile, cover='folded', mat='roof_sheet', under='steel_beige', steel='steel_beige', columns=(), fascia=0.18, beam=(0.22, 0.12), foot='base', column=0.26, purlins=3, light=(), pipe=0.5, thick=0.04, tie=None, arms=True, tops=None):
+    def canopy(self, spans, profile, cover='folded', mat='roof_sheet', under='steel_beige', steel='steel_beige', columns=(), fascia=0.18, beam=(0.22, 0.12), foot='base', column=0.26, purlins=3, light=(), pipe=0.5, thick=0.04, tie=None, arms=True, tops=None, half=False):
         """spans: [(s0, s1), ...] with one profile each or one for all; profile: [(off, up), ...] from left to right, the under side of the sheets.
         columns: [(s, off), ...]. cover: 'folded' (waves across the platform), 'slate' (small waves), 'flat'. light: offs of rows of lamps. tops: ranges that let light through."""
         st = self.st
@@ -263,9 +265,15 @@ class Station:
                         for (oa, ha), (ob, hb), (oc, hc), (od, hd) in zip(A, A[1:], B, B[1:]):
                             q0, q1 = st.point(a, oa, ha + thick), st.point(b, oc, hc + thick)      # outer line, along the track
                             lift = st.point(a, ob, hb + thick) - q0
-                            pitch, depth = {'folded': (0.5, 0.15), 'slate': (0.13, 0.03), 'flat': (0.45, 0.025)}[cover]
+                            pitch, depth = {'folded': (0.5, 0.15), 'slate': (0, 0), 'flat': (0.45, 0.025)}[cover]
                             top_mat, low_mat = ('membrane', 'membrane') if clear else (mat, under)
-                            if level == 0 or (level == 1 and cover == 'folded'):
+                            if cover == 'slate':                           # the waves are drawn (src/line/floor.js)
+                                c, d_ = st.point(b, od, hd + thick), st.point(a, ob, hb + thick)
+                                w, x0, x1 = lift.length, a - s0, b - s0
+                                p.drawn([(q0, (x0, 0)), (q1, (x1, 0)), (c, (x1, w)), (d_, (x0, w))], (SLATES / 10, 0, 0.5, 0))
+                                g = UP * 0.02
+                                p.drawn([(q1 - g, (x1, 0)), (q0 - g, (x0, 0)), (d_ - g, (x0, w)), (c - g, (x1, w))], (SLATES_BELOW / 10, 0, 0.5, 0))
+                            elif level == 0 or (level == 1 and cover == 'folded'):
                                 ribs(p, q0, q1, lift, top_mat, pitch if level == 0 else 1.0, depth, wide=0.28, slope=0.14, both=low_mat, lift_b=st.point(b, od, hd + thick) - q1)
                             else:
                                 flat(p, [q0, q1, st.point(b, od, hd + thick), st.point(a, ob, hb + thick)], top_mat)
@@ -284,6 +292,15 @@ class Station:
         inside = lambda s: any(a - 0.2 <= s <= b + 0.2 for a, b in spans)
         for n, (s, off) in enumerate(columns):
             self.column(s, off, prof, steel, column, beam, foot, pipe and n % 2 == 0, arms and inside(s), tie)
+        if half:                                                           # beams between the columns as well
+            at = sorted({s for s, _ in columns})
+            for a, b in zip(at, at[1:]):
+                s = (a + b) / 2
+                if b - a < 14 and inside(s):
+                    for level in (0, 1):
+                        q, d, p = prof(s), st.frame(s, 0, 0), st.part(level, s)
+                        for (oa, ha), (ob, hb) in zip(q, q[1:]):
+                            ibeam(p, d @ Vector((oa, ha - beam[0] / 2 - 0.09, 0)), d @ Vector((ob, hb - beam[0] / 2 - 0.09, 0)), beam[0], beam[1], steel, plain=level > 0)
         for off in light:
             for s0, s1 in spans:
                 n = max(1, round((s1 - s0) / 2.5))
@@ -313,7 +330,7 @@ class Station:
         for level in LEVELS:
             p = st.part(level, s)
             M = st.frame(s, off, 0)
-            low = H if foot != 'none' else -0.2
+            low = self.h if foot != 'none' else -0.2
             if size > 0:
                 ibeam(p, M @ Vector((0, low, 0)), M @ Vector((0, top - 0.05, 0)), size, size * 0.96, steel, M.to_3x3() @ Vector((1, 0, 0)), 0.014, 0.018, plain=level > 0)
             else:
@@ -325,25 +342,25 @@ class Station:
             if level == 0:
                 w = abs(size) * (1.9 if size > 0 else 2.6)
                 if foot == 'base':
-                    p.box((0, H + 0.03, 0), (w, 0.07, w), 'concrete', bevel=0.012, matrix=M)
+                    p.box((0, self.h + 0.03, 0), (w, 0.07, w), 'concrete', bevel=0.012, matrix=M)
                 elif foot == 'mortar':
-                    p.box((0, H + 0.004, 0), (0.9, 0.012, 0.9), 'coping', matrix=M)
+                    p.box((0, self.h + 0.004, 0), (0.9, 0.012, 0.9), 'coping', matrix=M)
                 if tie:                                                    # braces from the column to the beam
                     for g in (-1, 1):
                         a, b = M @ Vector((0, top - tie, 0)), M @ Vector((g * tie, self.under(q, off + g * tie) - beam[0] - 0.09, 0))
                         ibeam(p, a, b, 0.12, 0.1, steel)
                 if pipe:
                     r, x = 0.055, abs(size) / 2 + 0.07
-                    p.rod(M @ Vector((0, H, x)), M @ Vector((0, top - 0.12, x)), r, 'stainless', 12)
+                    p.rod(M @ Vector((0, self.h, x)), M @ Vector((0, top - 0.12, x)), r, 'stainless', 12)
                     for h in (0.5, 1.7):
-                        p.lathe([(r, -0.02), (r + 0.008, -0.02), (r + 0.008, 0.02), (r, 0.02)], M @ Vector((0, H + h, x)), UP, 'galvanized', 12)
+                        p.lathe([(r, -0.02), (r + 0.008, -0.02), (r + 0.008, 0.02), (r, 0.02)], M @ Vector((0, self.h + h, x)), UP, 'galvanized', 12)
         self.block(s - 0.25, s + 0.25, off - 0.25, off + 0.25)
 
     def band(self, s, off, size=0.27, button=False):
         """Yellow band on a column, with the emergency button."""
         for level in (0, 1):
             p = self.st.part(level, s)
-            M = self.st.frame(s, off, H)
+            M = self.st.frame(s, off, self.h)
             p.box((0, 1.38, 0), (size + 0.012, 0.42, size + 0.012), 'plate_yellow', matrix=M)
             if button:
                 for g in (-1, 1):
@@ -431,13 +448,13 @@ class Station:
         st, h = self.st, w / 2.3
         for level in LEVELS:
             p = st.part(level, s)
-            M = st.frame(s, off, H, turn=90)
+            M = st.frame(s, off, self.h, turn=90)
             p.box((0, top - h / 2, 0), (w, h, 0.05), 'plate_white', matrix=M)
             for x in (-1, 1):
                 p.box((x * (w / 2 + 0.05), top / 2, 0), (0.09, top + 0.02, 0.09), frame, matrix=M, bevel=0.006 if level == 0 else 0)
         def go():
             for level in (0, 1):
-                p, M = st.part(level, s), st.frame(s, off, H, turn=90)
+                p, M = st.part(level, s), st.frame(s, off, self.h, turn=90)
                 self.picture(p, M, f'{key}+', w, h, y=top - h / 2, z=-0.03, face=-1)
                 self.picture(p, M, f'{key}-', w, h, y=top - h / 2, z=0.03, face=1)
         self.later(go)
@@ -448,7 +465,7 @@ class Station:
         st, n = self.st, len(keys)
         W = n * (w + 0.06) + 0.04
         for level in LEVELS:
-            p, M = st.part(level, s), st.frame(s, off, H, turn=turn)
+            p, M = st.part(level, s), st.frame(s, off, self.h, turn=turn)
             p.box((0, top - h / 2 - 0.05, 0), (W, h + 0.10, 0.07), frame, matrix=M, bevel=0.006 if level == 0 else 0)
             for x in (-1, 1):
                 p.box((x * (W / 2 - 0.05), (top - h) / 2, 0), (0.07, top - h, 0.07), frame, matrix=M)
@@ -456,7 +473,7 @@ class Station:
 
         def go():
             for level in (0, 1):
-                p, M = st.part(level, s), st.frame(s, off, H, turn=turn)
+                p, M = st.part(level, s), st.frame(s, off, self.h, turn=turn)
                 for i, k in enumerate(keys):
                     x = ((n - 1) / 2 - i) * (w + 0.06)
                     self.picture(p, M, k, w, h, x=x, y=top - h / 2 - 0.05, z=-0.04, face=-1)
@@ -477,7 +494,7 @@ class Station:
         for level in (0, 1):
             p = st.part(level, s)
             for back in ((0, 180) if double else (0,)):
-                M = st.frame(s, off, H, turn=turn + back)
+                M = st.frame(s, off, self.h, turn=turn + back)
                 for i in range(n):
                     z = (i - (n - 1) / 2) * 0.56
                     if level == 0:                                         # one shell: seat, bend, back
@@ -492,7 +509,7 @@ class Station:
                         p.box((-0.32, 0.42, z), (0.42, 0.03, 0.47), tone_, matrix=M)
                         p.box((-0.08, 0.62, z), (0.03, 0.36, 0.47), tone_, matrix=M)
                 p.box((-0.28, 0.36, 0), (0.05, 0.05, n * 0.56), 'stainless', matrix=M)
-            M = st.frame(s, off, H, turn=turn)
+            M = st.frame(s, off, self.h, turn=turn)
             for z in ((-n * 0.2, n * 0.2) if n > 1 else (0,)):
                 p.box((-0.28 if not double else 0, 0.18, z), (0.05, 0.36, 0.05), 'stainless', matrix=M)
                 p.box((-0.28 if not double else 0, 0.02, z), (0.5, 0.03, 0.08), 'stainless', matrix=M)
@@ -504,10 +521,10 @@ class Station:
         """Drink machine; turn: direction of its back."""
         st = self.st
         for level in (0, 1):
-            p, M = st.part(level, s), st.frame(s, off, H, turn=turn)
+            p, M = st.part(level, s), st.frame(s, off, self.h, turn=turn)
             p.box((0, h / 2 + 0.05, 0), (w, h, deep), tone_, matrix=M, bevel=0.015 if level == 0 else 0)
             p.box((0, 0.03, 0.02), (w * 0.96, 0.06, deep * 0.9), 'paint_black', matrix=M)
-        self.later(lambda: [self.picture(self.st.part(l, s), self.st.frame(s, off, H, turn=turn), key, w * 0.985, h * 0.985, y=h / 2 + 0.05, z=-deep / 2 - 0.004) for l in (0, 1)])
+        self.later(lambda: [self.picture(self.st.part(l, s), self.st.frame(s, off, self.h, turn=turn), key, w * 0.985, h * 0.985, y=h / 2 + 0.05, z=-deep / 2 - 0.004) for l in (0, 1)])
         r = max(w, deep) / 2 + 0.05
         self.block(s - r, s + r, off - r, off + r)
 
@@ -515,7 +532,7 @@ class Station:
         """Row of stainless bins with round and slotted openings."""
         st = self.st
         for level in (0, 1):
-            p, M = st.part(level, s), st.frame(s, off, H, turn=turn)
+            p, M = st.part(level, s), st.frame(s, off, self.h, turn=turn)
             for i in range(n):
                 x = (i - (n - 1) / 2) * 0.46
                 p.box((x, 0.47, 0), (0.44, 0.92, 0.42), 'stainless', matrix=M, bevel=0.012 if level == 0 else 0)
@@ -529,7 +546,7 @@ class Station:
 
     def cabinet(self, s, off, w, h, deep, mat='steel_white', turn=90, up=0.0, block=True):
         for level in (0, 1):
-            p, M = self.st.part(level, s), self.st.frame(s, off, H + up, turn=turn)
+            p, M = self.st.part(level, s), self.st.frame(s, off, self.h + up, turn=turn)
             p.box((0, h / 2, 0), (w, h, deep), mat, matrix=M, bevel=0.01 if level == 0 else 0)
             if level == 0:
                 p.box((0, h / 2, -deep / 2 - 0.002), (w * 0.94, h * 0.95, 0.004), mat, matrix=M, shade=0.92)
@@ -539,7 +556,7 @@ class Station:
             self.block(s - r, s + r, off - r, off + r)
 
     def extinguisher(self, s, off):
-        p, M = self.st.part(0, s), self.st.frame(s, off, H)
+        p, M = self.st.part(0, s), self.st.frame(s, off, self.h)
         p.box((0, 0.42, 0), (0.24, 0.74, 0.2), 'plastic_red', matrix=M, bevel=0.012)
         p.box((0, 0.5, -0.102), (0.16, 0.4, 0.004), 'paint_white', matrix=M, shade=0.9)
 
@@ -656,7 +673,122 @@ class Station:
                     q = st.point(s0 + (s1 - s0) * f, o, h0 + (h1 - h0) * f)
                     st.part(0, s0 + (s1 - s0) * f).rod(q, q + UP * 0.88, 0.017, 'stainless', 8)
 
-    def escalator(self, s0, s1, off, h0, h1, wide=1.1, belt='rubber', side='paint_black'):
+    def housing(self, points, o0, o1, start, wall='panel_white', roof='panel_grey', clear=2.75, sill=0.62, least=4.0, roofed=True, glass=True, frame='steel_white'):
+        """Slanting case round a flight of stairs: panels to the hand rail, glass above, a sheet roof. points: [(s, height of the steps)]; start: where the glass begins."""
+        st = self.st
+        d = 1 if points[-1][0] > points[0][0] else -1
+        lo, hi = min(o0, o1) - 0.12, max(o0, o1) + 0.12
+        for o in (lo, hi):
+            self.panel([(s, o) for s, _ in points], [h - 0.42 for _, h in points], [h + sill for _, h in points], wall, 0.10, 'aluminium')
+            for level in ((0, 1) if glass else ()):
+                for (a, h), (b, k) in zip(points, points[1:]):
+                    p = st.part(level, (a + b) / 2)
+                    n = max(1, round(abs(b - a) / 1.55))
+                    for i in range(n):
+                        q = [(a + (b - a) * t, h + (k - h) * t) for t in (i / n, (i + 1) / n)]
+                        if (q[1][0] - start) * d < 0:
+                            continue
+                        top = [max(y + clear, least) for _, y in q]
+                        flat(p, [st.point(q[0][0], o, q[0][1] + sill + 0.05), st.point(q[1][0], o, q[1][1] + sill + 0.05), st.point(q[1][0], o, top[1]), st.point(q[0][0], o, top[0])], 'glass')
+                        p.rod(st.point(q[1][0], o, q[1][1] + sill), st.point(q[1][0], o, top[1]), 0.035, frame, 4)
+        if not roofed:
+            return
+        line = [(s, max(h + clear, least)) for s, h in points if (s - start) * d > 0.3]
+        first = next(((a, h, b, k) for (a, h), (b, k) in zip(points, points[1:]) if (b - start) * d > 0.3), None)
+        if first:
+            a, h, b, k = first
+            line.insert(0, (start, max(h + (k - h) * (start - a) / (b - a) + clear, least)))
+        for level in LEVELS:
+            for (a, h), (b, k) in zip(line, line[1:]):
+                p = st.part(level, (a + b) / 2)
+                c = [st.point(a, lo - 0.25, h), st.point(b, lo - 0.25, k), st.point(b, hi + 0.25, k), st.point(a, hi + 0.25, h)]
+                p.loft([[v - UP * 0.02 for v in c], [v + UP * 0.14 for v in c]], wall)
+                if level < 2:
+                    ribs(p, c[0] + UP * 0.15, c[1] + UP * 0.15, c[3] - c[0], roof, 0.42, 0.03) if d > 0 else ribs(p, c[1] + UP * 0.15, c[0] + UP * 0.15, c[3] - c[0], roof, 0.42, 0.03)
+            for o in (lo - 0.2, hi + 0.2):
+                y = line[0][1] + 0.14
+                st.part(level, start).box((0, (self.h + y) / 2, 0), (0.16, y - self.h, 0.3), wall, matrix=st.frame(start + 0.1 * d, o, 0))
+
+    def climb(self, s0, s1, o0, o1, h0, h1, rest=1.5, mat='tile_grey', **more):
+        """Stairs with a landing half way. @returns the line of the steps for housing()"""
+        d = 1 if s1 > s0 else -1
+        run = (abs(s1 - s0) - rest) / 2
+        a, b, half = s0 + d * run, s1 - d * run, (h0 + h1) / 2
+        self.stairs(s0, a, o0, o1, h0, half, mat, **more)
+        for level in LEVELS:
+            slab(self.st, level, min(a, b), max(a, b), min(o0, o1), max(o0, o1), half - 0.3, half, mat)
+        self.stairs(b, s1, o0, o1, half, h1, mat, **more)
+        self.block(s0, s1, o0, o1)
+        return [(s0, h0), (a, half), (b, half), (s1, h1)]
+
+    def fixtures(self, columns, size=0.29, every=3, out=(0.62,), up=3.42, horn=3.95, shift=1):
+        """What hangs on a row of columns: yellow bands with the emergency button, its plate, loudspeakers."""
+        for i, (s, o) in enumerate(columns):
+            if i % every == shift:
+                self.band(s, o, size, True)
+                for e in out:
+                    self.sos(s, o + e, up)
+            if i % 4 == 2:
+                self.speaker(s + 0.4, o + (0.5 if out[0] > 0 else -0.5), horn, 1 if i % 8 == 2 else -1)
+
+    def pit(self, P, s0, s1, o0, o1, mouth, parts, depth=4.7, wall='tile_pale', high=1.12, cap='stainless', run=8.6, glassy=False, back='ad1', lintel=False):
+        """Way down through the platform. The opening lies between s0 and s1 and o0 and o1 (o0 > o1); mouth: -1 = one walks in from the Nagoya end, 1 = from the other.
+        parts: [(kind, left, right)] with kind 'stairs', 'up' or 'down' (moving stairs, and the way they go). Give the returned hole to floor()."""
+        st, h = self.st, self.h
+        low = h - depth
+        a, b = (s0, s1) if mouth < 0 else (s1, s0)                          # from the mouth inward
+        d = 1 if b > a else -1
+        t = 0.16
+        self.holes.append([[round(v, 3) for v in st.point(s, o, h - 0.02)] for s, o in ((s0, o0), (s0, o1), (s1, o1), (s1, o0))])
+        end = b + d * 5.0                                                   # the passage goes on under the platform
+        for level in LEVELS:
+            # side walls below the floor, floor of the passage, its end and ceiling
+            for o in (o0, o1):
+                c = [(a, o, low), (end, o, low), (end, o, h), (a, o, h)]
+                q = [st.point(*v) for v in c]
+                flat(st.part(level, (a + b) / 2), q, wall, 0.8, both=True)
+            p = st.part(level, (a + b) / 2)
+            m = (o0 + o1) / 2
+            for q, mat, k in (([(a, o0, low), (a, o1, low), (end, o1, low), (end, o0, low)], 'tile_pit', 0.9), ([(end, o0, low), (end, o1, low), (end, o1, h), (end, o0, h)], 'room_dark', 1), ([(b, o0, h - 0.5), (b, o1, h - 0.5), (end, o1, h - 0.5), (end, o0, h - 0.5)], 'panel_white', 0.35)):
+                flat(p, [st.point(*v) for v in q], mat, k, both=True)
+            flat(p, [st.point(*v) for v in ((b, o0, h - 0.5), (b, o1, h - 0.5), (b, o1, h), (b, o0, h))], 'panel_white', 0.6, both=True)
+        # parapet
+        if glassy:                                                           # frosted glass in silver frames
+            for (sa, oa), (sb, ob) in (((a, o0), (b, o0)), ((b, o0), (b, o1)), ((b, o1), (a, o1))):
+                A, B = st.point(sa, oa, h), st.point(sb, ob, h)
+                n = max(1, round((B - A).length / 1.2))
+                for level in (0, 1):
+                    p = st.part(level, (sa + sb) / 2)
+                    for i in range(n + 1):
+                        v = A.lerp(B, i / n)
+                        p.rod(v, v + UP * (high + 0.05), 0.024, 'stainless', 8 if level == 0 else 4)
+                    for y in (0.12, high):
+                        p.rod(A + UP * y, B + UP * y, 0.022, 'stainless', 8 if level == 0 else 4)
+                    flat(p, [A + UP * 0.14, B + UP * 0.14, B + UP * (high - 0.03), A + UP * (high - 0.03)], 'frosted', both=True)
+        else:
+            self.panel([(a, o0 + t / 2), (b, o0 + t / 2)], h - 0.3, h + high, wall, t, cap)
+            self.panel([(a, o1 - t / 2), (b, o1 - t / 2)], h - 0.3, h + high, wall, t, cap)
+            self.panel([(b + d * t / 2, o0 + t), (b + d * t / 2, o1 - t)], h - 0.3, h + high, wall, t, cap)
+            for o in (o0 + t / 2, o1 - t / 2):
+                for level in (0, 1):
+                    st.part(level, a).box((0, high / 2 + 0.02, 0), (t + 0.05, high + 0.06, t + 0.05), cap, matrix=st.frame(a, o, h))
+        # flights
+        edges = [q for _, *r in parts for q in r]
+        for i, (kind, l, r) in enumerate(parts):
+            if kind == 'stairs':
+                self.stairs(a, a + d * run, l, r, h, low, 'tile_pit', solid=False)
+            else:
+                self.escalator(a + d * (run + 0.7), a - d * 0.4, (l + r) / 2, low, h, belt='plastic_blue' if kind == 'up' else 'plastic_red', wide=abs(l - r) - 0.06, block=False)
+            if i:                                                           # wall between two flights
+                o = l
+                self.panel([(a + d * 0.1, o), (a + d * run, o), (b, o)], [h - 0.6, low, low], [h + 0.95, low + 1.1, low + 1.1], wall, 0.10, cap)
+        g = 0.2
+        self.block(s0 - g, s1 + g, o1 - g, o0 + g)
+        if back:                                                            # picture on the wall one walks toward
+            self.poster(b, (o0 + o1) / 2, low + 2.7, back, min(2.4, abs(o0 - o1) - 0.6), min(1.6, (abs(o0 - o1) - 0.6) / 1.5), 0 if d > 0 else 180, z=-0.02, levels=(0,))
+        return s0, s1, o1, o0
+
+    def escalator(self, s0, s1, off, h0, h1, wide=1.1, belt='rubber', side='paint_black', block=True):
         """Moving stairs from (s0, h0) up to (s1, h1)."""
         st = self.st
         d = 1 if s1 > s0 else -1
@@ -682,7 +814,8 @@ class Station:
                         arc = [(e * 0.36 * math.sin(math.pi * i / 8), 0.36 * math.cos(math.pi * i / 8)) for i in range(9)]
                         p.loft([[M @ Vector((x, v * k, u * k)) for x, k in ((-0.04, 0.92), (0.04, 0.92), (0.04, 1.06), (-0.04, 1.06))] for u, v in arc], belt)
                         p.loft([[M @ Vector((x, v * 0.92, u * 0.92)) for x in (-0.012, 0.012)] + [M @ Vector((0.012, 0, 0)), M @ Vector((-0.012, 0, 0))] for u, v in arc], side)
-        self.block(s0, s1, off - wide / 2, off + wide / 2)
+        if block:
+            self.block(s0, s1, off - wide / 2, off + wide / 2)
 
     def lift(self, s0, s1, off0, off1, high, wall='panel_white', door=-1, window=None, roof=True):
         """Tower of an elevator; door: -1 toward Nagoya, 1 toward Nakatsugawa."""
@@ -691,17 +824,17 @@ class Station:
         L, W = s1 - s0, abs(off1 - off0)
         for level in LEVELS:
             p, M = st.part(level, mid), st.frame(mid, o, 0)
-            p.box((0, (H + high) / 2, 0), (W, high - H, L), wall, matrix=M, bevel=0.02 if level == 0 else 0)
+            p.box((0, (self.h + high) / 2, 0), (W, high - self.h, L), wall, matrix=M, bevel=0.02 if level == 0 else 0)
             if level < 2:
                 z = door * (L / 2 + 0.012)
-                p.box((0, H + 1.15, z), (1.5, 2.3, 0.05), 'stainless', matrix=M)
+                p.box((0, self.h + 1.15, z), (1.5, 2.3, 0.05), 'stainless', matrix=M)
                 for x in (-0.24, 0.24):
-                    p.box((x, H + 1.05, z + door * 0.02), (0.44, 2.05, 0.03), 'aluminium', matrix=M)
-                    p.box((x, H + 1.25, z + door * 0.04), (0.16, 1.2, 0.012), 'car_glass', matrix=M)
-                p.box((-0.62 * -door, H + 1.05, z + door * 0.03), (0.12, 0.34, 0.03), 'steel_white', matrix=M)
+                    p.box((x, self.h + 1.05, z + door * 0.02), (0.44, 2.05, 0.03), 'aluminium', matrix=M)
+                    p.box((x, self.h + 1.25, z + door * 0.04), (0.16, 1.2, 0.012), 'car_glass', matrix=M)
+                p.box((-0.62 * -door, self.h + 1.05, z + door * 0.03), (0.12, 0.34, 0.03), 'steel_white', matrix=M)
             if level == 0:
-                for q in range(1, int((high - H) / 2.4)):
-                    p.box((0, H + 2.4 * q, 0), (W + 0.012, 0.02, L + 0.012), 'panel_grey', matrix=M, shade=0.6)
+                for q in range(1, int((high - self.h) / 2.4)):
+                    p.box((0, self.h + 2.4 * q, 0), (W + 0.012, 0.02, L + 0.012), 'panel_grey', matrix=M, shade=0.6)
         self.block(s0, s1, off0, off1)
 
     def lounge(self, s0, s1, off0, off1, h=2.35, frame='stainless', base='steel_white', roofed=False, doors=(0,), seats='plastic_orange'):
@@ -709,7 +842,7 @@ class Station:
         c = [(s0, off0), (s1, off0), (s1, off1), (s0, off1), (s0, off0)]
         st = self.st
         for (a, o), (b, q) in zip(c, c[1:]):
-            A, B = st.point(a, o, H), st.point(b, q, H)
+            A, B = st.point(a, o, self.h), st.point(b, q, self.h)
             long = (B - A).length
             n = max(1, round(long / 1.1))
             across = abs(b - a) < 0.1
@@ -729,7 +862,7 @@ class Station:
                 for y in (0.04, 0.88, h - 0.03):
                     p.box((0, 0, 0), (0.05, 0.05, long), frame, matrix=Matrix.Translation(A.lerp(B, 0.5) + UP * y) @ (B - A).to_track_quat('Z', 'Y').to_matrix().to_4x4())
         if roofed:
-            M = st.frame((s0 + s1) / 2, (off0 + off1) / 2, H + h + 0.05)
+            M = st.frame((s0 + s1) / 2, (off0 + off1) / 2, self.h + h + 0.05)
             for level in LEVELS:
                 st.part(level, (s0 + s1) / 2).box((0, 0, 0), (abs(off1 - off0) + 0.2, 0.1, abs(s1 - s0) + 0.2), base, matrix=M)
         n = int(abs(s1 - s0) / 0.62)

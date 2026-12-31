@@ -3,6 +3,8 @@
  "sets": {
   "yada": { "name": "矢田川橋梁", "from": 4331.6, "to": 4505.8, "openDeck": [4331.6, 4505.8] },
   "cutting": { "name": "千種〜大曽根の切通しと跨線橋", "from": 660.0, "to": 2720.0 },
-  "kasugai": { "name": "春日井駅", "station": "春日井" }
+  "kasugai": { "name": "春日井駅", "station": "春日井" },
+  "jinryo": { "name": "神領駅と東名高速", "station": "神領" },
+  "kozoji": { "name": "高蔵寺駅", "station": "高蔵寺" }
  }
 }

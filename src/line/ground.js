@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, Vector3 } from 'three';
 import { layers, mottle, pixels } from './textures.js';
 
-// Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera. Two small pictures of each
+// Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera. Three small pictures of each
 // square say what covers it (tools/build_ground.py); asphalt, soil, grass and crops are drawn from public/world/soils.webp.
 
 const PICTURE = 1700;                    // squares closer than this wear their picture
@@ -17,7 +17,7 @@ export class Ground {
     this.soils = soils;
     this.water = new MeshStandardMaterial({ color: 0x4a5f58, roughness: 0.12, metalness: 0, envMapIntensity: 1.1 });
     const one = (...rgb) => Object.assign(new DataTexture(new Uint8Array([...rgb, 255]), 1, 1), { needsUpdate: true });
-    this.plain = this.#earth([one(0, 90, 130), one(0, 0, 128)]);
+    this.plain = this.#earth([one(0, 0, 0), one(90, 90, 90), one(130, 128, 128)]);
     this.chunks = manifest.chunks.map((c) => this.#chunk(c));
     this.busy = 0;
   }
@@ -36,17 +36,17 @@ export class Ground {
     return ground;
   }
 
-  /** Material of the ground of one square, from its two pictures of the cover. */
+  /** Material of the ground of one square, from its three pictures of the cover. */
   #earth(cover) {
     const m = new MeshStandardMaterial({ roughness: 0.96 });
     m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] } });
+      Object.assign(shader.uniforms, { spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] }, coverC: { value: cover[2] } });
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;\nvCover = uv;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
           varying vec2 vPlace;
           varying vec2 vCover;
-          uniform sampler2D spots, coverA, coverB;
+          uniform sampler2D spots, coverA, coverB, coverC;
           uniform sampler2DArray soils;
           float earthRough = 0.96;
           vec2 pdx, pdy;
@@ -60,7 +60,9 @@ export class Ground {
         .replace('#include <map_fragment>', /* glsl */ `{
           pdx = dFdx(vPlace);
           pdy = dFdy(vPlace);
-          vec4 a = texture2D(coverA, vCover), b = texture2D(coverB, vCover);
+          vec3 a = vec3(texture2D(coverA, vCover).g, texture2D(coverB, vCover).g, 0.0);
+          vec4 c3 = texture2D(coverC, vCover), b = vec4(smoothstep(0.62, 0.8, c3.b), smoothstep(0.38, 0.2, c3.b), c3.g, 1.0);
+          a.b = c3.r;
           float spot = texture2D(spots, vPlace / 3.2).r - 0.5, broad = texture2D(spots, vPlace.yx / 25.0).r - 0.5;
           float edge = (a.r - 0.502) * 6.05 + spot * 0.05;
           float px = max(length(vec2(dFdx(edge), dFdy(edge))), 0.03);
@@ -168,12 +170,13 @@ export class Ground {
     try {
       this.pictures ??= fetch(`${this.base}cover.bin`).then((r) => r.arrayBuffer());
       const all = await this.pictures;
-      const cover = await Promise.all(c.p.map(async ([at, size]) => {
-        const bitmap = await createImageBitmap(new Blob([new Uint8Array(all, at, size)], { type: 'image/webp' }), { colorSpaceConversion: 'none' });
+      const bitmaps = await Promise.all(c.p.map(([at, size]) => createImageBitmap(new Blob([new Uint8Array(all, at, size)], { type: 'image/webp' }), { colorSpaceConversion: 'none' })));
+      c.sample ??= this.#sample(bitmaps[0], bitmaps[1]);
+      const cover = bitmaps.map((bitmap) => {
         const t = Object.assign(new Texture(bitmap), { flipY: false, colorSpace: NoColorSpace, anisotropy: 8, magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, needsUpdate: true });
         t.onUpdate = () => bitmap.close();
         return t;
-      }));
+      });
       c.picture = this.#earth(cover);
       c.picture.cover = cover;
       c.mesh.material = [c.picture, this.water];
@@ -183,6 +186,25 @@ export class Ground {
       this.pictures = null;
     }
     this.busy -= 1;
+  }
+
+  /** The cover in squares of one metre, for what grows on it. */
+  #sample(road, plants) {
+    const n = Math.round(this.manifest.chunk + 2 * this.manifest.margin);
+    const x = Object.assign(document.createElement('canvas'), { width: n, height: n }).getContext('2d', { willReadFrequently: true });
+    const [a, b] = [road, plants].map((bitmap) => { x.drawImage(bitmap, 0, 0, n, n); return x.getImageData(0, 0, n, n).data; });
+    const data = new Uint8Array(n * n);
+    for (let i = 0; i < data.length; i++) data[i] = a[i * 4] > 112 ? 0 : b[i * 4];
+    return { n, data };
+  }
+
+  /** Share of plants at a place, 0 on roads, null where the picture is not there yet. */
+  plants(x, z) {
+    const { chunk, margin } = this.manifest, cx = Math.floor(x / chunk), cz = Math.floor(z / chunk);
+    const s = this.byPlace?.get(`${cx},${cz}`)?.sample;
+    if (!s) return null;
+    const k = (Math.min(s.n - 1, Math.floor(z - cz * chunk + margin)) * s.n + Math.min(s.n - 1, Math.floor(x - cx * chunk + margin)));
+    return s.data[k] / 255;
   }
 
   /** Height of the ground at a place, null outside the squares. */
@@ -232,6 +254,7 @@ export class Ground {
         c.picture = null;
       }
     }
+    this.settled = !list.some(([d, c]) => d < 420 && !c.sample);
     return complete;
   }
 }

@@ -91,6 +91,13 @@ const BODY = /* glsl */ `
       townSlope = vec2(0.0);
       townRough = 0.32;
       wall = vPaint * (0.93 + 0.07 * step(0.015, abs(fract(vWall.x / 0.9) - 0.5)));
+    } else if (mode == 6) {                                              // wire mesh: from afar only a veil is left of it
+      float w = max(fwidth(vWall.x), fwidth(vWall.y)), tall = vGrid.z / 1000.0;
+      vec2 g = abs(fract(vWall / vec2(0.05, 0.15)) - 0.5);
+      float line = max(step(0.46, g.x), step(0.487, g.y)), rim = step(tall - 0.04, vWall.y);
+      float veil = step(fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))), 0.13);
+      if (rim < 0.5 && mix(line, veil, smoothstep(0.003, 0.012, w)) < 0.5) discard;
+      townSlope = vec2(0.0);
     }
     diffuseColor.rgb = wall;
   }`;
@@ -143,5 +150,25 @@ export function frontMaterial() {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vFinish.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vFinish.y;');
   };
   m.customProgramCacheKey = () => 'fronts';
+  return m;
+}
+
+/** Leaves and weeds: cards with holes, lit from the round shape of the crown; bark has no picture (uv below 0). */
+export function leafMaterial(map, side) {
+  const m = new MeshStandardMaterial({ map, vertexColors: true, roughness: 0.75, alphaTest: 0.45, side });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <map_fragment>', /* glsl */ `
+        if (vMapUv.x >= 0.0) {
+          vec4 leaf = texture2D(map, vMapUv);
+          vec2 t = vMapUv * 1024.0;
+          float level = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t)))));
+          leaf.a *= 1.0 + 0.28 * min(level, 4.0);                         // small copies of the picture would lose their leaves
+          diffuseColor *= leaf;
+          diffuseColor.rgb *= 1.35;
+        }`)
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;\nfloat faceDirection = 1.0;');
+  };
+  m.customProgramCacheKey = () => 'leaves';
   return m;
 }

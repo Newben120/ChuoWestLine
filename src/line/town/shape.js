@@ -5,7 +5,7 @@ import { BALCONY, FLAT, GALLERY, HIP, inside, SHED, triangles } from './plan.js'
 // Turns a planned house into triangles. `full` adds what stands out of the plain body: eaves with a thickness, balconies,
 // parapets, ridges, posts. Windows are pictures on the walls (material.js); near the eye real ones take their place (town.js).
 
-export const MODE = { plain: 0, far: 1, near: 2, bars: 3, solar: 4, panel: 5 };
+export const MODE = { plain: 0, far: 1, near: 2, bars: 3, solar: 4, panel: 5, mesh: 6 };
 const GREY = [176, 172, 163], WHITE = [214, 212, 206], DARK = [92, 90, 86];
 
 export class Mould {

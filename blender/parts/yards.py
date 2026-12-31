@@ -244,7 +244,7 @@ def tree(name, t, near, seed):
     if near and t['trunk']:
         for x, y, z, _ in lobes[::2]:
             p.rod((0, y0 * 0.62, 0), (x * 0.8, y, z * 0.8), t['trunk'] * 0.45, 'bark', 5, r2=0.02)
-    count = {'near': {'round': 26, 'small': 24, 'upright': 26, 'bush': 22}, 'far': {'round': 8, 'small': 7, 'upright': 8, 'bush': 6}}['near' if near else 'far'][name.split('_')[0]]
+    count = {'near': {'round': 46, 'small': 40, 'upright': 44, 'bush': 34}, 'far': {'round': 8, 'small': 7, 'upright': 8, 'bush': 6}}['near' if near else 'far'][name.split('_')[0]]
     for x, y, z, q in lobes:
         for i in range(count):
             f = 1 - 2 * (i + 0.5) / count                                  # spread evenly over the ball
@@ -259,7 +259,7 @@ def tree(name, t, near, seed):
             tilt = [n[k] + rnd.uniform(-0.6, 0.6) for k in range(3)]
             m = math.sqrt(sum(v * v for v in tilt)) or 1
             u, v = frame([v / m for v in tilt], rnd.random() * 6.3)
-            s = {'round': 1.15, 'small': 0.72, 'upright': 0.95, 'bush': 0.52}[name.split('_')[0]] * (1 if near else 1.75)
+            s = {'round': 0.86, 'small': 0.55, 'upright': 0.74, 'bush': 0.40}[name.split('_')[0]] * (1 if near else 2.3)
             light = (0.50 + 0.36 * min(1, out)) * (0.86 + 0.22 * d[1]) * rnd.uniform(0.85, 1.2)
             card(p, c, u, v, s, rect, light)
     return p

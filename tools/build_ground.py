@@ -1,7 +1,9 @@
-"""Says what covers the ground: public/world/cover.bin, two small pictures for each square of public/world/ground.json.
+"""Says what covers the ground: public/world/cover.bin, three small pictures for each square of public/world/ground.json.
 
-first   red: distance to the edge of the carriageway (128 = edge, 3 m either way), green: share of plants, blue: 0 soil, 128 gravel, 255 paved
-second  red: rice field, green: vegetable field, blue: how light the surface is beside its usual tone (128 = as usual)
+first   grey: distance to the edge of the carriageway (128 = edge, 3 m either way)
+second  grey: share of plants
+third   red: 0 soil, 128 gravel, 255 paved; green: how light the surface is beside its usual tone (128 = as usual);
+        blue: 0 vegetable field, 128 neither, 255 rice
 
 Roads and the use of the land come from the city models (P1, P2); plants, paving and lightness are measured in the aerial view of
 2020 (G4), of which no picture is kept. usage: python tools/build_ground.py [cache folder]
@@ -15,8 +17,12 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt as edt, gaussian_filter, maximum_filter, uniform_filter
+from scipy.ndimage import distance_transform_edt as edt, gaussian_filter, maximum_filter
 from scipy.spatial import cKDTree
+
+from shapely import contains_xy, prepare as prep
+from shapely.geometry import LineString, Polygon, box as Box
+from shapely.ops import unary_union
 
 from ortho import Ortho
 
@@ -27,19 +33,19 @@ G = json.load(open(os.path.join(OUT, 'ground.json')))
 CHUNK, MARGIN = G['chunk'], G['margin']
 SIDE = CHUNK + 2 * MARGIN
 # usual share of plants and paving of a use of land, where the aerial view says nothing
-USUAL = {'201': (0.8, 0), '202': (0.4, 0), '203': (1, 0), '205': (0.85, 0.1), '211': (0.2, 0.55), '212': (0.05, 0.95), '213': (0.08, 0.85), '214': (0.25, 0.5), '215': (0.05, 0.9), '216': (0.15, 0.5),
+USUAL = {'201': (0.8, 0), '202': (0.4, 0), '203': (1, 0), '204': (0.8, 0.1), '205': (0.85, 0.1), '211': (0.2, 0.55), '212': (0.05, 0.95), '213': (0.08, 0.85), '214': (0.25, 0.5), '215': (0.05, 0.9), '216': (0.15, 0.5),
          '217': (0.55, 0.2), '218': (0.2, 0.7), '222': (0.03, 0.95), '223': (0.3, 0.4), '224': (0.5, 0.2), '231': (0.4, 0.3), '263': (0.7, 0.2)}
 
 
 def prepare():
-    global town, view, box, tracks, rail
+    global town, view, box, tracks, rail, LANES
     town = pickle.load(open(os.path.join(CACHE, 'plateau', 'town.pkl'), 'rb'))
     view = Ortho(os.path.join(CACHE, 'ortho'), 0, 0, 0, 0)
     box = {}
     for k, rings in (('bldg', [[b['ring']] for b in town['bldg']]), ('tran', [r for _, r in town['tran']]), ('luse', [r for _, r in town['luse']])):
         box[k] = np.array([[r[0][:, 0].min(), r[0][:, 0].max(), r[0][:, 1].min(), r[0][:, 1].max()] for r in rings])
     route = json.load(open(os.path.join(HERE, '..', 'data', 'route.json')))
-    p, on = [], []
+    p, on, ways = [], [], []
     for t in route['tracks']:
         s = np.linspace(0, t['length'], len(t['x']))
         k = np.ones(len(s), bool)
@@ -47,8 +53,16 @@ def prepare():
             k[(s > a) & (s < b)] = False
         p.append(np.stack([t['x'], t['z']], 1))
         on.append(k)
+        cut = np.split(p[-1], np.nonzero(np.diff(k.astype(int)))[0] + 1)
+        flags = np.split(k, np.nonzero(np.diff(k.astype(int)))[0] + 1)
+        ways += [LineString(q[::3]) for q, f in zip(cut, flags) if f[0] and len(q) > 6]
     p, on = np.concatenate(p), np.concatenate(on)
-    tracks, rail = cKDTree(p), cKDTree(p[on])
+    tracks, rail, LANES = cKDTree(p), cKDTree(p[on]), unary_union(ways)
+
+
+def clean(rings):
+    q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]) if len(rings[0]) > 2 else Polygon()
+    return q if q.is_valid else q.buffer(0)
 
 
 def picture(c):
@@ -76,20 +90,27 @@ def picture(c):
     built = half(sheet([([town['bldg'][i]['ring']], 1) for i in find('bldg')]).astype(np.float32)) > 0.3
     codes = sorted(USUAL)
     use = sheet([(town['luse'][i][1], codes.index(town['luse'][i][0]) + 1 if town['luse'][i][0] in USUAL else 0) for i in find('luse')])
-    road = sheet([(town['tran'][i][1], 1) for i in find('tran')]) > 0
-    # rails: no road lies across them on the ground (roads over them are bridges of their own)
     X, Z = np.meshgrid(ox + (np.arange(size) + 0.5) * m, oz + (np.arange(size) + 0.5) * m)
+    P = np.stack([X.ravel(), Z.ravel()], 1)
+    d = rail.query(P, distance_upper_bound=9)[0].reshape(size, size) if near else np.full((size, size), np.inf)
+    # ---- carriageway and footpaths; no road lies across the rails on the ground (those over them are bridges of their own)
+    frame = Box(ox - 12, oz - 12, ox + SIDE + 12, oz + SIDE + 12)
+    all_ = unary_union([q for q in (clean(town['tran'][i][1]) for i in find('tran')) if not q.is_empty]).buffer(0.12).buffer(-0.12).intersection(frame)
+    broad = all_.buffer(-5.3).buffer(5.6)
+    lane = all_.difference(broad).union(broad.intersection(all_.buffer(-2.3)))
     if near:
-        d = rail.query(np.stack([X.ravel(), Z.ravel()], 1), distance_upper_bound=9)[0].reshape(size, size)
-        lane = np.repeat(np.repeat(d < 5.5, 2, 0), 2, 1)
-        road &= ~lane
-    # ---- carriageway and footpaths
-    e = edt(road) / k
-    wide = maximum_filter(e[::4, ::4], int(9 * k / 4) | 1).repeat(4, 0).repeat(4, 1) > 5.3
-    walk = road & wide & (e < 2.3)
-    drive = road & ~walk
-    inside, outside = edt(drive), edt(~drive)
-    sdf = half(np.where(drive, inside - 0.5, 0.5 - outside).astype(np.float32)) / k
+        lane = lane.difference(LANES.intersection(frame).buffer(5.5))
+    prep(lane)
+    prep(all_)
+    drive = contains_xy(lane, P[:, 0], P[:, 1])
+    lines = [r for g in getattr(lane, 'geoms', [lane]) if g.geom_type == 'Polygon' for r in (g.exterior, *g.interiors)]
+    far = np.full(len(P), 3.2)
+    if lines:
+        edge = np.concatenate([np.array(r.segmentize(0.2).coords) for r in lines])
+        far = np.minimum(cKDTree(edge).query(P, distance_upper_bound=3.2, workers=1)[0], 3.2)
+    sdf = np.where(drive, far, -far).reshape(size, size)
+    road = contains_xy(all_, P[:, 0], P[:, 1]).reshape(size, size).astype(np.float32)
+    walk = road * (~drive.reshape(size, size))
     # ---- measured cover
     rgb = view.colour(X, Z).reshape(size, size, 3)
     seen = np.isfinite(rgb[..., 0])
@@ -116,8 +137,10 @@ def picture(c):
     code = lambda *q: np.isin(u, [codes.index(v) + 1 for v in q])
     paved = np.where(code('211', '212', '213', '214', '222', '215', '218'), np.clip(paved * 1.15 + 0.05, 0, 1), paved * 0.8)
     paved = np.where(code('201', '202', '203', '205', '217'), paved * 0.45, paved)
-    paved = np.where(half(walk.astype(np.float32)) > 0.4, 1, paved)
-    plants = np.where(half(road.astype(np.float32)) > 0.5, plants * 0.15, plants)
+    wild = code('204', '205', '203', '217', '218')                         # banks are green in June, also where the view of August shows them mown
+    plants = np.where(wild, np.clip(plants * 0.6 + 0.5 - np.clip((lum - 165) / 60, 0, 0.5) * ok, 0, 1), plants)
+    paved = np.where(walk > 0.5, 1, paved)
+    plants = np.where(road > 0.5, plants * 0.15, plants)
     if near:
         bed = np.clip((8 - d) / 3, 0, 1)
         paved = paved * (1 - bed) + 0.5 * bed
@@ -128,11 +151,11 @@ def picture(c):
     w = gaussian_filter(ok.astype(np.float32), 1.4 / m)
     level = np.where(plants > 0.5, 88, 138)
     tone = np.clip(128 + (tone / np.maximum(level, 1) - 1) * 150 * np.clip(w * 1.3, 0, 1), 40, 225)
-    plants, paved = gaussian_filter(plants, 0.8), gaussian_filter(paved, 1.2)
-    first = np.stack([np.clip(128 + sdf / 3 * 127, 0, 255), plants * 255, paved * 255], -1)
-    second = np.stack([rice * 255, crop * 255, tone], -1)
+    plants, paved = gaussian_filter(plants, 0.7), gaussian_filter(paved, 1.0)
+    grey = lambda a: np.repeat(np.clip(np.round(a), 0, 255).astype(np.uint8)[..., None], 3, 2)
+    third = np.stack([paved * 255, tone, 128 + rice * 127 - crop * 128], -1)
     out = []
-    for a, s, q in ((first, size, 66), (second, size // 2, 60)):
+    for a, s, q in ((grey(128 + sdf / 3 * 127), size, 72), (grey(plants * 255), size, 50), (third, size // 2, 70)):
         f = io.BytesIO()
         im = Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.uint8))
         (im if s == size else im.resize((s, s), Image.BOX)).save(f, 'WEBP', quality=q, method=5)
@@ -143,9 +166,9 @@ def picture(c):
 def main():
     blob = bytearray()
     with ProcessPoolExecutor(4, initializer=prepare) as pool:
-        for c, two in zip(G['chunks'], pool.map(picture, [c['c'] for c in G['chunks']], chunksize=4)):
+        for c, three in zip(G['chunks'], pool.map(picture, [c['c'] for c in G['chunks']], chunksize=4)):
             c['p'] = []
-            for b in two:
+            for b in three:
                 c['p'].append([len(blob), len(b)])
                 blob += b
             c.pop('b', None)

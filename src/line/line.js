@@ -46,6 +46,21 @@ export class Line {
     return id;
   }
 
+  /** Points of any track within r of a place. */
+  near(x, z, r) {
+    const S = 20, key = (a, b) => a * 100003 + b;
+    if (!this.places) {
+      this.places = new Map();
+      for (const t of this.tracks.values()) for (let s = 0; s <= t.length; s += 1.5) {
+        const p = t.at(s), k = key(Math.floor(p.x / S), Math.floor(p.z / S));
+        (this.places.get(k) ?? this.places.set(k, []).get(k)).push([p.x, p.z]);
+      }
+    }
+    const out = [];
+    for (let i = Math.floor((x - r) / S); i <= (x + r) / S; i++) for (let j = Math.floor((z - r) / S); j <= (z + r) / S; j++) for (const p of this.places.get(key(i, j)) ?? []) if (Math.hypot(p[0] - x, p[1] - z) < r) out.push(p);
+    return out;
+  }
+
   /** Stops of a path: middle of the platform (d) and its side of the train. @returns {{name: string, track: string, d: number, side: 'L' | 'R', room: number}[]} */
   stops(path) {
     const list = [];

@@ -1,0 +1,19 @@
+{
+ "note": "線路の寸法 (mm)。y = 0 はレール面。確度: 確認済み = JIS の公称値、推定 = 一般的な値で現地は未確認",
+ "gauge": 1067,
+ "rails": {
+  "60": { "height": 174, "foot": 145, "head": 65, "web": 16.5, "footEdge": 12, "headDepth": 49, "confidence": "確認済み" },
+  "50N": { "height": 153, "foot": 127, "head": 65, "web": 15, "footEdge": 12, "headDepth": 49, "confidence": "確認済み" }
+ },
+ "pad": 10,
+ "kinds": {
+  "main": { "rail": "60", "sleeper": "pc", "pitch": 595, "confidence": "推定" },
+  "side": { "rail": "50N", "sleeper": "wood", "pitch": 660, "confidence": "推定" }
+ },
+ "sleepers": {
+  "pc": { "length": 2000, "bottom": 270, "seat": { "top": 190, "height": 174 }, "middle": { "top": 170, "height": 145 }, "confidence": "推定" },
+  "wood": { "length": 2100, "width": 200, "height": 140, "confidence": "推定" },
+  "switch": { "width": 230, "height": 140, "confidence": "推定" }
+ },
+ "ballast": { "belowSleeperTop": 42, "shoulder": 400, "slope": 1.5, "foot": -820, "confidence": "推定" }
+}

@@ -2,6 +2,7 @@ import { Group, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vect
 import route from '../../data/route.json';
 import section from '../../data/section.json';
 import operation from '../../data/operation.json';
+import trackSpec from '../../data/track.json';
 import timetable from '../../data/timetable.json';
 import formationData from '../../vendor/k20/data/formation.json';
 import displays from '../../vendor/k20/data/displays.json';
@@ -10,6 +11,7 @@ import interior from '../../vendor/k20/data/interior.json';
 import { loadFormation, loadSaloon } from '../../vendor/k20/vehicle/index.js';
 import { Ground } from '../line/ground.js';
 import { Line } from '../line/line.js';
+import { Parts } from '../line/parts.js';
 import { Rails } from '../line/rails.js';
 import { Structures } from '../line/structures.js';
 import { Conductor, Driver } from '../train/crew.js';
@@ -41,7 +43,7 @@ function shadowsOfLargeParts(root, least = 1.2) {
 
 class App {
   constructor() {
-    const coarse = matchMedia('(pointer: coarse)').matches;
+    this.coarse = matchMedia('(pointer: coarse)').matches;
     this.renderer = new WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
@@ -52,7 +54,7 @@ class App {
     this.scene.add(this.world);
     this.origin = new Vector3();
     this.camera = new PerspectiveCamera(50, 1, 0.3, 40000);
-    this.sky = new Sky(this.renderer, this.scene, coarse ? 2048 : 4096);
+    this.sky = new Sky(this.renderer, this.scene, this.coarse ? 2048 : 4096);
     this.sound = new Sound(BASE);
     this.pace = 1;
     this.saloons = new Map();
@@ -63,17 +65,18 @@ class App {
 
   async load() {
     const progress = (v) => { $('load').querySelector('progress').value = v; };
-    const [{ formation, errors }, ground] = await Promise.all([
+    const [{ formation, errors }, ground, parts] = await Promise.all([
       loadFormation({
         formation: formationData, displays, dimensions, interior, lampLights: false, resolveUrl: (def) => `${BASE}k20/${def.id}.glb`,
         onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
       }),
       Ground.load(`${BASE}world/`),
+      Parts.load(`${BASE}parts/`, ['track']),
     ]);
     if (errors.length) console.warn(...errors);
     this.formation = formation;
     this.ground = ground;
-    this.rails = new Rails([...this.line.tracks.values()]);
+    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 });
     this.structures = new Structures(this.line);
     this.world.add(ground.group, this.rails.group, this.structures.group, ...formation.cars.map((c) => c.root));
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
@@ -168,8 +171,9 @@ class App {
     this.sky.reach(this.cameras.reach);
     this.renderer.toneMappingExposure = EXPOSURE[this.cameras.room];
     this.sound.run(this.service.train.speed, this.cameras.room === 'out' ? this.#away(eye) : 0, this.cameras.room !== 'out');
-    this.renderer.render(this.scene, this.camera);
     this.#show();
+    if (this.still && !(this.settled && this.lead.saloon)) return;          // pictures for checks: only the finished one
+    this.renderer.render(this.scene, this.camera);
   }
 
   #away(eye) {

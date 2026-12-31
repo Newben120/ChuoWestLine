@@ -1,7 +1,7 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Vector2, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { left } from './track.js';
-import { random, stones } from './textures.js';
+import { random } from './textures.js';
 
 // Rails, sleepers and ballast of every track. Heads of rails and ballast are always there; webs, feet and sleepers
 // are built near the camera only.
@@ -11,11 +11,10 @@ const CELL = 500;                        // tracks of a square this wide are dra
 const SIGHT = 3400;                      // farther away a track is thinner than a pixel
 const NEAR = 100;
 const REACH = 260;                       // sleepers are shown up to here
-const RAIL = { half: 0.5665, head: 0.0325, foot: 0.0635, height: 0.153, thick: 0.045 };
-const SLEEPER = { main: 0.6, side: 0.68, top: -0.158 };
-const BALLAST = [[-2.6, -0.8], [-1.72, -0.215], [-1.2, -0.2], [-0.5, -0.205], [0.5, -0.205], [1.2, -0.2], [1.72, -0.215], [2.6, -0.8]];
-const DUST = [1, 1, 0.8, 0.86, 0.86, 0.8, 1, 1];          // darkened by brake dust near the rails
-const TILE = 1.7;
+const TILE = 1.6;                        // side of the picture of the ballast (blender/ballast.py)
+const HEAD = { half: 0.0325, flat: 0.028, thick: 0.045 };
+const DUST = [1, 0.92, 0.9, 0.72, 0.8, 0.8, 0.72, 0.9, 0.92, 1];          // darkened by brake dust near the rails
+const APART = [3, 6.4];                  // a track this far beside another shares its ballast
 
 /** Cross-sections along a track: position, and unit vectors to the left and up, tilted by the cant. */
 export function sections(track, a, b, step, origin) {
@@ -31,9 +30,9 @@ export function sections(track, a, b, step, origin) {
 
 /**
  * Sweeps an open outline along a track. The outline runs so that its outside lies to the right of its direction, seen toward the end.
- * @param {object[]} secs @param {[number, number][]} line points (left, up) @param {{sharp?: boolean, paint?: (k: number, s: number) => number[], tile?: number}} options sharp: an edge at every point
+ * @param {object[]} secs @param {[number, number][]} line points (left, up) @param {{sharp?: boolean, paint?: (k: number, s: number) => number[], tile?: number, rows?: [number, number][][]}} options sharp: an edge at every point; rows: an outline of its own for every section
  */
-export function sweep(secs, line, { sharp = true, paint, tile = 1 } = {}) {
+export function sweep(secs, line, { sharp = true, paint, tile = 1, rows } = {}) {
   const strips = sharp ? line.slice(1).map((p, i) => [line[i], p]) : [line];
   const position = [], normal = [], uv = [], color = [], index = [];
   let k0 = 0;
@@ -46,13 +45,13 @@ export function sweep(secs, line, { sharp = true, paint, tile = 1 } = {}) {
       return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l];
     });
     const base = position.length / 3;
-    for (const c of secs) strip.forEach(([a, b], i) => {
+    secs.forEach((c, j) => (rows ? rows[j] : strip).forEach(([a, b], i) => {
       position.push(c.x + c.l[0] * a + c.u[0] * b, c.y + c.l[1] * a + c.u[1] * b, c.z + c.l[2] * a + c.u[2] * b);
       const [na, nb] = facing[i];
       normal.push(c.l[0] * na + c.u[0] * nb, c.l[1] * na + c.u[1] * nb, c.l[2] * na + c.u[2] * nb);
       uv.push((sharp ? line[0][0] + across[i] : a) / tile, c.s / tile);
       if (paint) color.push(...paint(k0 + i, c.s));
-    });
+    }));
     const m = strip.length;
     for (let j = 0; j < secs.length - 1; j++) for (let i = 0; i < m - 1; i++) {
       const p = base + j * m + i;
@@ -69,46 +68,100 @@ export function sweep(secs, line, { sharp = true, paint, tile = 1 } = {}) {
   return g;
 }
 
-const both = (make) => [-1, 1].map((side) => make(side * RAIL.half));
+const both = (make) => [-1, 1].map((side) => make(side));
 const shift = (line, x) => line.map(([a, b]) => [a + x, b]);
 
-/** Sleeper with the plates and clips of both rails. */
-function sleeper(half, width, height, color, rnd) {
-  const body = new BoxGeometry(half * 2, height, width, 4, 1, 1);
-  const p = body.attributes.position;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setZ(i, p.getZ(i) * 0.82);
-  body.translate(0, SLEEPER.top - height / 2, 0);
-  const parts = [[body, color]];
-  for (const x of [-RAIL.half, RAIL.half]) {
-    parts.push([new BoxGeometry(0.2, 0.012, 0.15).translate(x, SLEEPER.top + 0.004, 0), [0.1, 0.09, 0.08]]);
-    for (const o of [-0.085, 0.085]) parts.push([new BoxGeometry(0.05, 0.034, 0.075).translate(x + o, SLEEPER.top + 0.02, 0), [0.16, 0.11, 0.075]]);
+/** Matrix of a section: x to the left, y up, z along the track. */
+function stand(c, skew = 0) {
+  const m = new Matrix4().makeBasis(new Vector3(...c.l).addScaledVector(new Vector3(...c.t), skew), new Vector3(...c.u), new Vector3(...c.t).addScaledVector(new Vector3(...c.l), -skew));
+  return m.setPosition(c.x, c.y, c.z);
+}
+
+/** Shows instances only on one side of a distance from the eye, so that a coarse and a fine set complete each other. */
+function sieve(material, distance, inside) {
+  const m = material.clone();
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.sieve = { value: distance };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float sieve;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (distance((modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition) ${inside ? '>=' : '<'} sieve) transformed *= 0.0;`);
+  };
+  m.customProgramCacheKey = () => `sieve${inside}`;
+  return m;
+}
+
+/** Tracks by place, to find neighbours quickly. */
+class Places {
+  constructor(tracks, size = 16) {
+    this.size = size;
+    this.map = new Map();
+    for (const t of tracks) for (let i = 0; i < t.count; i++) {
+      const k = this.#key(t.x[i], t.z[i]);
+      if (!this.map.has(k)) this.map.set(k, []);
+      this.map.get(k).push(t, i);
+    }
   }
-  return mergeGeometries(parts.map(([g, c]) => {
-    const n = g.attributes.position.count;
-    const v = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) v.set(c, i * 3);
-    g.setAttribute('color', new BufferAttribute(v, 3));
-    return g.toNonIndexed();
-  }));
+
+  #key(x, z) { return Math.floor(x / this.size) * 100003 + Math.floor(z / this.size); }
+
+  /** Sideways distance to the nearest other track on each side of a place of a track. @returns {[number, number]} left, right */
+  beside(track, p) {
+    const [lx, lz] = left(p);
+    const found = [Infinity, Infinity];
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+      const list = this.map.get(this.#key(p.x + a * this.size, p.z + b * this.size));
+      if (!list) continue;
+      for (let k = 0; k < list.length; k += 2) {
+        const t = list[k], i = list[k + 1];
+        if (t === track) continue;
+        const dx = t.x[i] - p.x, dz = t.z[i] - p.z;
+        if (Math.abs(dx * p.tx + dz * p.tz) > t.step * 0.75 || Math.abs(t.y[i] - p.y) > 0.6) continue;
+        const off = dx * lx + dz * lz;
+        const side = off > 0 ? 0 : 1;
+        found[side] = Math.min(found[side], Math.abs(off));
+      }
+    }
+    return found;
+  }
 }
 
 export class Rails {
-  /** @param {Track[]} tracks */
-  constructor(tracks) {
+  /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones */
+  constructor(tracks, parts, spec, reach) {
     this.group = new Group();
     this.group.name = 'rails';
     this.tracks = tracks;
-    const s = stones();
+    this.reach = reach;
+    this.shelves = parts.track.ballast;
+    this.kinds = Object.fromEntries(Object.entries(spec.kinds).map(([id, k]) => {
+      const r = spec.rails[k.rail];
+      const outline = parts.track.rails[k.rail];
+      const under = outline.slice(0, outline.length / 2 + 1).filter(([, y]) => y < -HEAD.thick);
+      return [id, { pitch: k.pitch / 1000, x: (spec.gauge + r.head) / 2000, under }];
+    }));
+    this.places = new Places(tracks);
+    const normalMap = parts.picture('ballast_normal.webp', { srgb: false });
     this.materials = {
-      ballast: new MeshStandardMaterial({ map: s.map, normalMap: s.normalMap, normalScale: new Vector2(1, 1), roughness: 0.96, vertexColors: true }),
+      ballast: new MeshStandardMaterial({ map: parts.picture('ballast.webp'), normalMap, normalScale: new Vector2(0.9, 0.9), roughness: 0.97, vertexColors: true }),
       head: new MeshStandardMaterial({ color: 0xa9adb0, metalness: 0.9, roughness: 0.28 }),
       rust: new MeshStandardMaterial({ color: 0x5a4030, roughness: 0.85, metalness: 0.1 }),
-      sleeper: new MeshStandardMaterial({ roughness: 0.9, vertexColors: true }),
+      coarse: sieve(parts.coat, reach.fine, false),
     };
-    this.sleepers = {
-      main: sleeper(1.0, 0.26, 0.17, [0.46, 0.44, 0.41]),
-      side: sleeper(1.05, 0.2, 0.14, [0.13, 0.1, 0.08]),
-    };
+    this.sleepers = { main: parts.merged('sleeper_pc_far'), side: parts.merged('sleeper_wood_far') };
+    const fine = sieve(parts.coat, reach.fine, true), loose = sieve(parts.coat, reach.stones, true);
+    this.pools = [
+      { kind: 'main', of: 1, mesh: new InstancedMesh(parts.merged('sleeper_pc'), fine, 900) },
+      { kind: 'side', of: 2, mesh: new InstancedMesh(parts.merged('sleeper_wood_a'), fine, 500) },
+      { kind: 'side', of: 2, mesh: new InstancedMesh(parts.merged('sleeper_wood_b'), fine, 500) },
+      { of: 2, mesh: new InstancedMesh(parts.merged('stones_a'), loose, 500) },
+      { of: 2, mesh: new InstancedMesh(parts.merged('stones_b'), loose, 500) },
+    ];
+    for (const { mesh } of this.pools) {
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
     this.near = [];
     this.cells = new Map();
     for (const t of tracks) {
@@ -142,18 +195,33 @@ export class Rails {
     const secs = sections(t, a, b, t.kind === 'main' ? 4 : 5, origin);
     const add = (geometry, name) => parts[name].push(geometry);
     const old = t.kind === 'main' ? 1 : 0.86;
-    add(sweep(secs, BALLAST.slice().reverse(), {
-      sharp: false, tile: TILE,
+    const shelf = this.shelves[t.kind];
+    const rows = secs.map((c) => {
+      const p = t.at(c.s);
+      const near = this.places.beside(t, p);
+      const half = (side) => shelf.map(([x, y], i) => {
+        const gap = near[side];
+        if (i < 3 || gap < APART[0] || gap > APART[1]) return [x, y];
+        return i === 3 ? [Math.max(shelf[2][0] + 0.05, gap / 2 - 0.25), y - 0.02] : [gap / 2 + 0.3, y - 0.14];
+      });
+      const a = half(0), b2 = half(1);
+      return [...a.reverse(), ...b2.map(([x, y]) => [-x, y])].filter((_, i) => i !== a.length);
+    });
+    const wide = [...shelf.map(([x, y]) => [x, y]).reverse(), ...shelf.slice(1).map(([x, y]) => [-x, y])];
+    add(sweep(secs, wide, {
+      sharp: false, tile: TILE, rows,
       paint: (k, d) => {
-        const v = DUST[k] * old * (0.93 + 0.07 * Math.sin(d * 0.11 + k));
-        return [v, v * (k > 1 && k < 6 ? 0.93 : 0.98), v * (k > 1 && k < 6 ? 0.85 : 0.96)];
+        const v = DUST[Math.min(k, 9)] * old * (0.94 + 0.06 * Math.sin(d * 0.11 + k)) * 1.12;
+        const rusty = k > 1 && k < 7;
+        return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
       },
     }), 'ballast');
-    const { head, thick } = RAIL;
-    add(mergeGeometries(both((x) => sweep(secs, shift([[head * 0.86, 0], [-head * 0.86, 0]], x)))), 'head');
-    add(mergeGeometries(both((x) => mergeGeometries([
-      sweep(secs, shift([[-head * 0.86, 0], [-head, -0.006], [-head, -thick]], x)),
-      sweep(secs, shift([[head, -thick], [head, -0.006], [head * 0.86, 0]], x)),
+    const { x } = this.kinds[t.kind];
+    const { half: h, flat, thick } = HEAD;
+    add(mergeGeometries(both((k) => sweep(secs, shift([[flat, 0], [-flat, 0]], k * x)))), 'head');
+    add(mergeGeometries(both((k) => mergeGeometries([
+      sweep(secs, shift([[-flat, 0], [-h, -0.006], [-h, -thick]], k * x)),
+      sweep(secs, shift([[h, -thick], [h, -0.006], [flat, 0]], k * x)),
     ]))), 'rust');
   }
 
@@ -162,28 +230,21 @@ export class Rails {
     const node = new Group();
     node.position.copy(at);
     const secs = sections(t, a, b, 5, at);
-    const { head, thick, foot, height } = RAIL;
-    const web = 0.008;
-    const rust = new Mesh(mergeGeometries(both((x) => mergeGeometries([
-      sweep(secs, shift([[-head, -thick], [-web, -thick - 0.012], [-web, -height + 0.026], [-foot, -height + 0.01], [-foot, -height]], x)),
-      sweep(secs, shift([[foot, -height], [foot, -height + 0.01], [web, -height + 0.026], [web, -thick - 0.012], [head, -thick]], x)),
+    const { x, under } = this.kinds[t.kind];
+    const right = [[HEAD.half, -HEAD.thick], ...under];
+    const rust = new Mesh(mergeGeometries(both((k) => mergeGeometries([
+      sweep(secs, shift(right.map(([p, y]) => [-p, y]), k * x)),
+      sweep(secs, shift(right.slice().reverse(), k * x)),
     ]))), this.materials.rust);
     rust.receiveShadow = true;
     node.add(rust);
-    const pitch = SLEEPER[t.kind];
-    const n = Math.floor((b - a) / pitch);
-    const mesh = new InstancedMesh(this.sleepers[t.kind], this.materials.sleeper, n);
+    const list = this.#row(piece);
+    const mesh = new InstancedMesh(this.sleepers[t.kind], this.materials.coarse, list.length);
     const m = new Matrix4();
-    const rnd = random(Math.round(a * 7 + t.length));
-    const tint = new Color();
-    for (let i = 0; i < n; i++) {
-      const [c] = sections(t, a + (i + 0.5) * (b - a) / n, a + (i + 0.5) * (b - a) / n + 0.01, 1, at);
-      const skew = t.kind === 'side' ? (rnd() - 0.5) * 0.05 : 0;
-      m.makeBasis(new Vector3(...c.l).addScaledVector(new Vector3(...c.t), skew), new Vector3(...c.u), new Vector3(...c.t).addScaledVector(new Vector3(...c.l), -skew));
-      m.setPosition(c.x, c.y, c.z);
-      mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, tint.setScalar(0.86 + rnd() * 0.26));
-    }
+    list.forEach(({ matrix, tint }, i) => {
+      mesh.setMatrixAt(i, m.copy(matrix).setPosition(matrix.elements[12] - at.x, matrix.elements[13] - at.y, matrix.elements[14] - at.z));
+      mesh.setColorAt(i, tint);
+    });
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     node.add(mesh);
@@ -191,8 +252,59 @@ export class Rails {
     return node;
   }
 
+  /** Places of the sleepers of a piece, in the frame of the line. */
+  #row(piece) {
+    if (piece.row) return piece.row;
+    const { track: t, a, b } = piece;
+    const n = Math.round((b - a) / this.kinds[t.kind].pitch);
+    const rnd = random(Math.round(a * 7 + t.length));
+    const zero = { x: 0, y: 0, z: 0 };
+    piece.row = Array.from({ length: n }, (_, i) => {
+      const s = a + (i + 0.5) * (b - a) / n;
+      const matrix = stand(sections(t, s, s + 0.01, 1, zero)[0], t.kind === 'side' ? (rnd() - 0.5) * 0.05 : 0);
+      return { matrix, tint: new Color().setScalar(0.86 + rnd() * 0.26), kind: t.kind };
+    });
+    return piece.row;
+  }
+
+  /** Fills the sets with every detail round the eye again after it has moved a little. */
+  #fine(eye) {
+    if (this.centre && this.centre.distanceTo(eye) < 4) return;
+    this.centre = eye.clone();
+    const zero = new Vector3(Math.round(eye.x), Math.round(eye.y), Math.round(eye.z));
+    const m = new Matrix4();
+    const far = this.reach.fine + 5, some = this.reach.stones + 5;
+    this.pools.forEach((p) => { p.mesh.count = 0; p.mesh.position.copy(zero); });
+    let k = 0;
+    for (const piece of this.near) {
+      if (Math.hypot(piece.at.x - eye.x, piece.at.z - eye.z) > NEAR + far) continue;
+      for (const { matrix, tint, kind } of this.#row(piece)) {
+        k += 1;
+        const e = matrix.elements;
+        const d = Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z);
+        if (d > far) continue;
+        m.copy(matrix).setPosition(e[12] - zero.x, e[13] - zero.y, e[14] - zero.z);
+        const own = this.pools.filter((p) => p.kind === kind);
+        const put = (p, color) => {
+          if (p.mesh.count >= p.mesh.instanceMatrix.count) return;
+          p.mesh.setMatrixAt(p.mesh.count, m);
+          p.mesh.setColorAt(p.mesh.count, color);
+          p.mesh.count += 1;
+        };
+        put(own[k % own.length], tint);
+        if (d < some) put(this.pools[3 + (k % 2)], tint);
+      }
+    }
+    for (const { mesh } of this.pools) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   /** Show sleepers round the camera; a few pieces are built per call. @param {Vector3} eye in the frame of the line */
   update(eye, budget = 3) {
+    this.#fine(eye);
     for (const c of this.cells.values()) c.node.visible = Math.hypot(c.origin.x - eye.x, c.origin.z - eye.z) < SIGHT;
     for (const p of this.near) {
       const d = Math.hypot(p.at.x - eye.x, p.at.z - eye.z);

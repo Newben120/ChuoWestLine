@@ -1,0 +1,20 @@
+{
+  "id": "jokoji",
+  "status": "provisional",
+  "kmFromNagoya": { "from": 27.0, "to": 30.0 },
+  "stations": [
+    {
+      "name": "定光寺",
+      "number": "CF10",
+      "kmFromNagoya": 28.1,
+      "lat": 35.278228,
+      "lon": 137.081078,
+      "layout": "相対式ホーム2面2線",
+      "tracks": { "1": "上り 名古屋方面", "2": "下り 多治見・中津川方面" },
+      "ref": "W2",
+      "platform": null,
+      "stopMarks": []
+    }
+  ],
+  "neighbours": { "nagoyaSide": "高蔵寺 (4.1 km)", "nakatsugawaSide": "古虎渓 (3.5 km)" }
+}

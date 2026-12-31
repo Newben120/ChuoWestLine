@@ -1,0 +1,8 @@
+node_modules/
+dist/
+__pycache__/
+*.blend1
+.env*
+# Reference photos and raw map downloads are not committed
+research/
+build/

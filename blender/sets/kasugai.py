@@ -165,7 +165,7 @@ def build():
         lo, hi = (b + 1.25, a - 0.1) if P is p1 else (b + 0.68, a - 1.25)
         S.railing([(s, lo, H), (s, hi, H)], 1.05, 'plate_yellow', 0.13, 2, 0.02, 1.2)
     S.doors(p1, 1, 11377.5, 1, start=1.62)
-    S.doors(p2, 0, 11159.6, -1, start=1.62)
+    S.doors(p2, 0, 11165.4, -1, start=1.62)
     # green line on the floor toward the lift
     for P, side, g in ((p1, 1, 1), (p2, 0, -1)):
         for level in (0, 1):

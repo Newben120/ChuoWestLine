@@ -122,7 +122,7 @@ class App {
     if (errors.length) console.warn(...errors);
     this.formation = formation;
     this.ground = ground;
-    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks);
+    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks, this.line.slabs);
     this.scenery = scenery;
     this.town = town;
     this.yards = await Yards.load(BASE, town.looks, ground, (x, z, r) => this.line.near(x, z, r), this.coarse);

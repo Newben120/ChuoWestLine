@@ -13,6 +13,7 @@ export class Line {
     this.built = this.#ranges(structures, (s) => [s.from, s.to]);
     this.own = new Set(Object.values(structures.sets).map((s) => s.station).filter(Boolean));       // stations built as a set
     this.decks = this.#ranges(structures, (s) => s.openDeck);
+    this.slabs = this.#ranges(structures, (s) => s.slabTrack);                                      // sleepers in concrete, no ballast
   }
 
   /** Ranges along the down track, as ranges of every track beside it. @returns {Map<Track, number[][]>} */

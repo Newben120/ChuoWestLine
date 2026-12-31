@@ -150,6 +150,16 @@ const DRAW = /* glsl */ `
       return c;
     }
 
+    if (kind < 3.5 && plan > 8.5) {                                     // brown broken stone where sidings have been
+      vec4 a = texture2D(grains, p / 0.92), b = texture2D(grains, p.yx / 1.31 + 0.37);
+      vec2 ta = texture2D(grainTilt, p / 0.92).xy * 2.0 - 1.0;
+      float far = smoothstep(0.02, 0.12, px);
+      vec3 c = mix(vec3(0.235, 0.130, 0.088), vec3(0.200, 0.165, 0.140), smoothstep(-0.12, 0.2, mid + fine)) * (1.0 + 0.5 * big);
+      c *= mix(0.40 + 1.5 * a.r * (0.55 + 0.9 * b.r), 0.98, far);
+      slope -= ta * 1.3 * (1.0 - far);
+      return c;
+    }
+
     if (kind < 3.5) {                                                   // plain concrete
       vec3 c = grey * 0.86 * (1.0 + 0.55 * big + 0.5 * mid + 0.35 * fine);
       c *= 1.0 - 0.5 * every(p.y, w.y, plan > 3.5 ? 3.6 : 0.6, 0.008) * step(p.x, plan > 3.5 ? 9.0 : 0.17);

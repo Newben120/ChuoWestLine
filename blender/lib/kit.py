@@ -126,6 +126,10 @@ MATS = {
     'frosted': ((0.44, 0.56, 0.51), 0.0, 0.5),
     'slate_under': ((0.27, 0.235, 0.185), 0.0, 0.92),       # old corrugated slates seen from below
     'slate_roof': ((0.22, 0.205, 0.18), 0.0, 0.92),
+    'plate_orange': ((0.85, 0.25, 0.03), 0.0, 0.5),
+    'portal_blue': ((0.215, 0.262, 0.355), 0.35, 0.5),      # zinc of Kachigawa
+    'louvre': ((0.60, 0.605, 0.60), 0.15, 0.55),
+    'net_green': ((0.05, 0.30, 0.17), 0.0, 0.55),
     'line_white': ((0.60, 0.59, 0.56), 0.0, 0.85),          # lines on the platform
     'seat_brown': ((0.17, 0.088, 0.055), 0.0, 0.5),
     'roof_dark': ((0.16, 0.165, 0.17), 0.2, 0.55),

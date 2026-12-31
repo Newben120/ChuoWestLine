@@ -143,7 +143,7 @@ def build():
             fence(st, level, a, b, lambda s: (side.edges(s)[1] + 0.12, H), 1.15, 'steel_brown', 2.0, 6, 0.01)
     S.doors(isl, 1, 14130, 1, start=1.62)
     S.doors(isl, 0, 14130, 1, start=1.62)
-    S.doors(side, 0, 13925.1, -1, start=1.62)
+    S.doors(side, 0, 13930.0, -1, start=1.62)
     over(S)
     expressway(S)
     S.save()

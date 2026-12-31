@@ -168,8 +168,8 @@ export class Catenary {
       }
       stands.push(b);
       const read = main && this.data.stands[u.s];
-      if (read) stands.splice(1, stands.length - 2, ...read);
-      stands.forEach((x) => pole('pole_concrete', x, 0));
+      if (read) stands.splice(1, stands.length - 2, ...(read.on ?? read));
+      (read?.on ?? stands).forEach((x) => pole('pole_concrete', x, 0));     // on: the beam juts out beyond its poles
       for (let i = 0; i < stands.length - 1; i++) {
         const l = stands[i], r = stands[i + 1];
         put('beam_end', l, 0, { back: true });

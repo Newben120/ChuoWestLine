@@ -5,6 +5,8 @@
   "cutting": { "name": "千種〜大曽根の切通しと跨線橋", "from": 660.0, "to": 2720.0 },
   "kasugai": { "name": "春日井駅", "station": "春日井" },
   "jinryo": { "name": "神領駅と東名高速", "station": "神領" },
-  "kozoji": { "name": "高蔵寺駅", "station": "高蔵寺" }
+  "kozoji": { "name": "高蔵寺駅", "station": "高蔵寺" },
+  "kachigawa": { "name": "勝川駅", "station": "勝川", "from": 8236, "to": 8470, "slabTrack": [8236, 8470] },
+  "shinmoriyama": { "name": "新守山駅", "station": "新守山" }
  }
 }

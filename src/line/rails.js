@@ -127,8 +127,8 @@ class Places {
 }
 
 export class Rails {
-  /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones @param {Map<Track, number[][]>} [decks] ranges of bridges without ballast */
-  constructor(tracks, parts, spec, reach, decks = new Map()) {
+  /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones @param {Map<Track, number[][]>} [decks] ranges of bridges without ballast and sleepers @param {Map<Track, number[][]>} [slabs] ranges without ballast only */
+  constructor(tracks, parts, spec, reach, decks = new Map(), slabs = new Map()) {
     this.group = new Group();
     this.group.name = 'rails';
     this.tracks = tracks;
@@ -170,10 +170,11 @@ export class Rails {
     this.loose = pool(['stones_a', 'stones_b'], reach.stones, 500);
     const turnouts = plan(new Map(tracks.map((t) => [t.id, t])));
     this.gaps = gaps(turnouts);
-    for (const [t, ranges] of decks) {
+    for (const [map, kinds] of [[decks, ['sleepers', 'ballast']], [slabs, ['ballast', 'stones']]]) for (const [t, ranges] of map) {
+      if (!ranges.length) continue;
       if (!this.gaps.has(t)) this.gaps.set(t, {});
       const g = this.gaps.get(t);
-      for (const kind of ['sleepers', 'ballast']) g[kind] = [...(g[kind] ?? []), ...ranges];
+      for (const kind of kinds) g[kind] = [...(g[kind] ?? []), ...ranges];
     }
     this.turnouts = new Turnouts(turnouts, { sections, sweep, materials: this.materials, parts, places: this.places });
     this.group.add(this.turnouts.group);
@@ -313,11 +314,11 @@ export class Rails {
     const n = Math.round((b - a) / this.kinds[t.kind].pitch);
     const rnd = random(Math.round(a * 7 + t.length));
     const zero = { x: 0, y: 0, z: 0 };
-    const out = this.gaps.get(t)?.sleepers ?? [];
+    const { sleepers: out = [], stones: clean = [] } = this.gaps.get(t) ?? {};
     const places = Array.from({ length: n }, (_, i) => a + (i + 0.5) * (b - a) / n).filter((s) => !out.some(([p, q]) => s > p && s < q));
     piece.row = places.map((s) => {
       const matrix = stand(sections(t, s, s + 0.01, 1, zero)[0], t.kind === 'side' ? (rnd() - 0.5) * 0.05 : 0);
-      return { matrix, tint: new Color().setScalar(0.86 + rnd() * 0.26), kind: t.kind };
+      return { matrix, tint: new Color().setScalar(0.86 + rnd() * 0.26), kind: t.kind, stones: !clean.some(([p, q]) => s > p && s < q) };
     });
     return piece.row;
   }
@@ -334,14 +335,14 @@ export class Rails {
     let k = 0;
     for (const piece of this.near) {
       if (Math.hypot(piece.at.x - eye.x, piece.at.z - eye.z) > NEAR + far) continue;
-      for (const { matrix, tint, kind } of this.#row(piece)) {
+      for (const { matrix, tint, kind, stones } of this.#row(piece)) {
         k += 1;
         const e = matrix.elements;
         const d = Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z);
         if (d > far) continue;
         m.copy(matrix).setPosition(e[12] - zero.x, e[13] - zero.y, e[14] - zero.z);
         this.fine.put(kind === 'main' ? 'sleeper_pc' : k % 2 ? 'sleeper_wood_a' : 'sleeper_wood_b', m, tint);
-        if (d < some) this.loose.put(k % 2 ? 'stones_a' : 'stones_b', m, tint);
+        if (stones && d < some) this.loose.put(k % 2 ? 'stones_a' : 'stones_b', m, tint);
       }
     }
     for (const p of pools) for (let i = p.used; i < p.room; i++) p.mesh.setVisibleAt(i, false);

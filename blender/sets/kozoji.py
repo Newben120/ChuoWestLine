@@ -142,7 +142,7 @@ def build():
         fence(st, level, 17330, 17360, lambda s: (p12.edges(s)[1] + 0.3, H), 1.1, 'steel_pale', 2.0, 3, 0.01)
     S.doors(p56, 0, 17382, 1, bent=0.8)
     S.doors(p56, 1, 0, 1, places=doors_of(st, 't111', 389, 1), bent=0.8)
-    S.doors(p12, 0, 17131.1, -1, bent=0.8)
+    S.doors(p12, 0, 17137.1, -1, bent=0.8)
     S.save()
 
 

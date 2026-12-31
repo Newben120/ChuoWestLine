@@ -229,6 +229,40 @@ while todo:
                 y = np.clip(y, np.nanmin(own) - 1, np.nanmax(own) + 1)
         add(c['id'], 'side', x, y, spans)
         tracks[-1].update({'from': joints[0], 'to': joints[1]})
+
+# where a track leaves another one, both lie on the same sleepers: same height until they are clear of each other
+byid = {t['id']: t for t in tracks}
+# the two tracks of the Aichi Loop Railway lie on one viaduct; the survey of t114 gives an even slope, that of t113 a hump
+one, two = byid['t113'], byid['t114']
+u = np.linspace(0, one['length'], len(one['y']))
+even = LineString(np.array([two['x'], two['z']]).T)
+beside = np.array([even.project(Point(a, b)) for a, b in zip(one['x'], one['z'])]) / two['length'] * (len(two['y']) - 1)
+low, high, end = 940, 1720, 2010                       # the platform (1720-2010) is level with the others of the station
+y = np.array(one['y'], float)
+a, b = np.interp(beside[np.searchsorted(u, low)], np.arange(len(two['y'])), two['y']), 50.6
+f = np.clip((u - low) / (high - low), 0, 1)
+one['y'] = [round(float(v), 3) for v in np.where(u < low, np.interp(beside, np.arange(len(two['y'])), two['y']), np.where(u < high, a + (b - a) * f * (2 - f), np.where(u < end, b + (y[np.searchsorted(u, end)] - b) * (u - high) / (end - high), y)))]
+for t in tracks[2:]:                                    # a track comes after those it leaves
+    pts = np.array([t['x'], t['z']]).T
+    y = np.array(t['y'], float)
+    step = t['length'] / (len(y) - 1)
+    keep = min(32, t['length'] * 0.45)
+    fade = min(60, max(10, t['length'] - 2 * keep))
+    delta = np.zeros(len(y))
+    for end, joint in ((0, t['from']), (1, t['to'])):
+        if not joint:
+            continue
+        o = byid[joint[0]]
+        line = LineString(np.array([o['x'], o['z']]).T)
+        u = np.arange(len(y)) * step
+        u = u if end == 0 else u[::-1]
+        w = np.clip(1 - (u - keep) / fade, 0, 1)
+        w = w * w * (3 - 2 * w)
+        on = [line.project(Point(p)) / (o['length'] / (len(o['y']) - 1)) for p in pts]
+        other = np.interp(on, np.arange(len(o['y'])), o['y'])
+        k = np.argmax(u >= keep) if end == 0 else len(u) - 1 - np.argmax(u[::-1] >= keep)
+        delta += np.where(u <= keep, other - y, (other - y)[k]) * w
+    t['y'] = [round(float(v), 3) for v in y + delta]
 tracks[2:] = sorted(tracks[2:], key=lambda t: t['id'])
 
 names = ['千種', '大曽根', '新守山', '勝川', '春日井', '神領', '高蔵寺']

@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { left } from './track.js';
 import { random } from './textures.js';
+import { gaps, plan, Turnouts, without } from './turnouts.js';
 
 // Rails, sleepers and ballast of every track. Heads of rails and ballast are always there; webs, feet and sleepers
 // are built near the camera only.
@@ -14,7 +15,7 @@ const REACH = 260;                       // sleepers are shown up to here
 const TILE = 1.6;                        // side of the picture of the ballast (blender/ballast.py)
 const HEAD = { half: 0.0325, flat: 0.028, thick: 0.045 };
 const DUST = [1, 0.92, 0.9, 0.72, 0.8, 0.8, 0.72, 0.9, 0.92, 1];          // darkened by brake dust near the rails
-const APART = [3, 6.4];                  // a track this far beside another shares its ballast
+const APART = [2, 6.4];                  // a track this far beside another shares its ballast
 
 /** Cross-sections along a track: position, and unit vectors to the left and up, tilted by the cant. */
 export function sections(track, a, b, step, origin) {
@@ -68,7 +69,6 @@ export function sweep(secs, line, { sharp = true, paint, tile = 1, rows } = {}) 
   return g;
 }
 
-const both = (make) => [-1, 1].map((side) => make(side));
 const shift = (line, x) => line.map(([a, b]) => [a + x, b]);
 
 /** Matrix of a section: x to the left, y up, z along the track. */
@@ -162,6 +162,10 @@ export class Rails {
       mesh.receiveShadow = true;
       this.group.add(mesh);
     }
+    const turnouts = plan(new Map(tracks.map((t) => [t.id, t])));
+    this.gaps = gaps(turnouts);
+    this.turnouts = new Turnouts(turnouts, { sections, sweep, materials: this.materials, parts, places: this.places });
+    this.group.add(this.turnouts.group);
     this.near = [];
     this.cells = new Map();
     for (const t of tracks) {
@@ -172,6 +176,12 @@ export class Rails {
         const p = t.at((a + b) / 2);
         this.near.push({ track: t, a, b, at: new Vector3(p.x, p.y, p.z), node: null });
       }
+    }
+    for (const t of turnouts) {
+      const cell = this.#cell(t.host.at(t.rows[0].s));
+      const g = this.turnouts.fixed(t, cell.origin);
+      cell.parts.head.push(g.head);
+      cell.parts.rust.push(g.rust);
     }
     for (const c of this.cells.values()) {
       c.node = new Group();
@@ -187,57 +197,79 @@ export class Rails {
     }
   }
 
-  #far(t, a, b) {
-    const m = t.at((a + b) / 2);
+  #cell(m) {
     const key = `${Math.floor(m.x / CELL)}_${Math.floor(m.z / CELL)}`;
     if (!this.cells.has(key)) this.cells.set(key, { origin: new Vector3(m.x, m.y, m.z), parts: { ballast: [], head: [], rust: [] } });
-    const { origin, parts } = this.cells.get(key);
-    const secs = sections(t, a, b, t.kind === 'main' ? 4 : 5, origin);
+    return this.cells.get(key);
+  }
+
+  /** Left out of the plain track within a range: kind is 1 or -1 for a rail, 'sleepers' or 'ballast'. */
+  #runs(t, kind, a, b) {
+    return without([a, b], this.gaps.get(t)?.[kind] ?? []);
+  }
+
+  #far(t, a, b) {
+    const { origin, parts } = this.#cell(t.at((a + b) / 2));
+    const step = t.kind === 'main' ? 4 : 5;
     const add = (geometry, name) => parts[name].push(geometry);
     const old = t.kind === 'main' ? 1 : 0.86;
     const shelf = this.shelves[t.kind];
-    const rows = secs.map((c) => {
-      const p = t.at(c.s);
-      const near = this.places.beside(t, p);
-      const half = (side) => shelf.map(([x, y], i) => {
-        const gap = near[side];
-        if (i < 3 || gap < APART[0] || gap > APART[1]) return [x, y];
-        return i === 3 ? [Math.max(shelf[2][0] + 0.05, gap / 2 - 0.25), y - 0.02] : [gap / 2 + 0.3, y - 0.14];
-      });
-      const a = half(0), b2 = half(1);
-      return [...a.reverse(), ...b2.map(([x, y]) => [-x, y])].filter((_, i) => i !== a.length);
-    });
     const wide = [...shelf.map(([x, y]) => [x, y]).reverse(), ...shelf.slice(1).map(([x, y]) => [-x, y])];
-    add(sweep(secs, wide, {
-      sharp: false, tile: TILE, rows,
-      paint: (k, d) => {
-        const v = DUST[Math.min(k, 9)] * old * (0.94 + 0.06 * Math.sin(d * 0.11 + k)) * 1.12;
-        const rusty = k > 1 && k < 7;
-        return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
-      },
-    }), 'ballast');
+    const forks = this.gaps.get(t)?.wide ?? [];
+    for (const [from, to] of this.#runs(t, 'ballast', a, b)) {
+      const secs = sections(t, from, to, step, origin);
+      const rows = secs.map((c) => {
+        const p = t.at(c.s);
+        const near = this.places.beside(t, p);
+        const half = (side) => {
+          let line = shelf;
+          const gap = near[side];
+          if (gap > APART[0] && gap < APART[1]) line = shelf.map(([x, y], i) => (i < 3 ? [x, y] : i === 3 ? [Math.max(shelf[2][0] + 0.05, gap / 2 - 0.5), y - 0.015] : [Math.max(shelf[2][0] + 0.2, gap / 2), shelf[3][1] - 0.05]));
+          for (const f of forks) {                                    // the bed widens where another track leaves
+            if (f.sign !== (side ? -1 : 1)) continue;
+            const u = (c.s - f.rows[0].s) * f.way, end = (f.rows.at(-1).s - f.rows[0].s) * f.way;
+            if (u < 0 || u > end + step) continue;
+            const { o } = f.rows[Math.min(f.rows.length - 1, Math.round(u / end * (f.rows.length - 1)))];
+            line = shelf.map(([x, y], i) => [x + (i > 1 ? o : 0), y]);
+          }
+          return line;
+        };
+        return [...half(0).slice().reverse(), ...half(1).slice(1).map(([x, y]) => [-x, y])];
+      });
+      add(sweep(secs, wide, {
+        sharp: false, tile: TILE, rows,
+        paint: (k, d) => {
+          const v = DUST[Math.min(k, 9)] * old * (0.94 + 0.06 * Math.sin(d * 0.11 + k)) * 1.12;
+          const rusty = k > 1 && k < 7;
+          return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
+        },
+      }), 'ballast');
+    }
     const { x } = this.kinds[t.kind];
     const { half: h, flat, thick } = HEAD;
-    add(mergeGeometries(both((k) => sweep(secs, shift([[flat, 0], [-flat, 0]], k * x)))), 'head');
-    add(mergeGeometries(both((k) => mergeGeometries([
-      sweep(secs, shift([[-flat, 0], [-h, -0.006], [-h, -thick]], k * x)),
-      sweep(secs, shift([[h, -thick], [h, -0.006], [flat, 0]], k * x)),
-    ]))), 'rust');
+    for (const k of [1, -1]) for (const [from, to] of this.#runs(t, k, a, b)) {
+      const secs = sections(t, from, to, step, origin);
+      add(sweep(secs, shift([[flat, 0], [-flat, 0]], k * x)), 'head');
+      add(sweep(secs, shift([[-flat, 0], [-h, -0.006], [-h, -thick]], k * x)), 'rust');
+      add(sweep(secs, shift([[h, -thick], [h, -0.006], [flat, 0]], k * x)), 'rust');
+    }
   }
 
   #close(piece) {
     const { track: t, a, b, at } = piece;
     const node = new Group();
     node.position.copy(at);
-    const secs = sections(t, a, b, 5, at);
     const { x, under } = this.kinds[t.kind];
     const right = [[HEAD.half, -HEAD.thick], ...under];
-    const rust = new Mesh(mergeGeometries(both((k) => mergeGeometries([
-      sweep(secs, shift(right.map(([p, y]) => [-p, y]), k * x)),
-      sweep(secs, shift(right.slice().reverse(), k * x)),
-    ]))), this.materials.rust);
-    rust.receiveShadow = true;
-    node.add(rust);
+    const webs = [1, -1].flatMap((k) => this.#runs(t, k, a, b).flatMap(([from, to]) => {
+      const secs = sections(t, from, to, 5, at);
+      return [sweep(secs, shift(right.map(([p, y]) => [-p, y]), k * x)), sweep(secs, shift(right.slice().reverse(), k * x))];
+    }));
+    if (webs.length) {
+      const rust = new Mesh(mergeGeometries(webs), this.materials.rust);
+      rust.receiveShadow = true;
+      node.add(rust);
+    }
     const list = this.#row(piece);
     const mesh = new InstancedMesh(this.sleepers[t.kind], this.materials.coarse, list.length);
     const m = new Matrix4();
@@ -259,8 +291,9 @@ export class Rails {
     const n = Math.round((b - a) / this.kinds[t.kind].pitch);
     const rnd = random(Math.round(a * 7 + t.length));
     const zero = { x: 0, y: 0, z: 0 };
-    piece.row = Array.from({ length: n }, (_, i) => {
-      const s = a + (i + 0.5) * (b - a) / n;
+    const out = this.gaps.get(t)?.sleepers ?? [];
+    const places = Array.from({ length: n }, (_, i) => a + (i + 0.5) * (b - a) / n).filter((s) => !out.some(([p, q]) => s > p && s < q));
+    piece.row = places.map((s) => {
       const matrix = stand(sections(t, s, s + 0.01, 1, zero)[0], t.kind === 'side' ? (rnd() - 0.5) * 0.05 : 0);
       return { matrix, tint: new Color().setScalar(0.86 + rnd() * 0.26), kind: t.kind };
     });
@@ -316,11 +349,10 @@ export class Rails {
       if (p.node) p.node.visible = on;
       if (p.node && d > 1500) {
         p.node.removeFromParent();
-        p.node.children[0].geometry.dispose();
-        p.node.children[1].dispose();
+        for (const c of p.node.children) (c.isInstancedMesh ? c : c.geometry).dispose();
         p.node = null;
       }
     }
-    return budget;
+    return this.turnouts.update(eye, REACH, budget);
   }
 }

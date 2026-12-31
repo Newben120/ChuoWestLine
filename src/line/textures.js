@@ -84,38 +84,3 @@ function canvas(w, h, draw, colorSpace = SRGBColorSpace) {
   draw(c.getContext('2d'), w, h);
   return finish(new CanvasTexture(c), colorSpace);
 }
-
-/** One storey of a wall, white where the colour of the building shows: 4 patterns side by side (house, flats, offices, works). */
-export function facades() {
-  const rnd = random(77);
-  return canvas(1024, 256, (g, w, h) => {
-    g.fillStyle = '#fff';
-    g.fillRect(0, 0, w, h);
-    const pane = (x, y, a, b, tone) => {
-      g.fillStyle = '#b9bcbd';
-      g.fillRect(x - 4, y - 4, a + 8, b + 8);
-      const s = g.createLinearGradient(0, y, 0, y + b);
-      s.addColorStop(0, `rgb(${tone},${tone + 12},${tone + 20})`);
-      s.addColorStop(1, `rgb(${tone - 26},${tone - 18},${tone - 10})`);
-      g.fillStyle = s;
-      g.fillRect(x, y, a, b);
-      g.fillStyle = '#8d9192';
-      g.fillRect(x + a / 2 - 2, y, 4, b);
-    };
-    for (let y = 0; y < h; y += 12) { g.fillStyle = 'rgba(0,0,0,.05)'; g.fillRect(0, y, 256, 2); }   // siding
-    pane(34, 70, 76, 92, 92);
-    pane(170, 84, 48, 56, 84);
-    g.fillStyle = 'rgba(0,0,0,.22)';                                                             // balcony of flats
-    g.fillRect(256, 30, 256, 130);
-    pane(276, 52, 92, 108, 78);
-    pane(396, 52, 92, 108, 74);
-    g.fillStyle = '#e9e7e2';
-    g.fillRect(256, 150, 256, 82);
-    g.fillStyle = 'rgba(0,0,0,.18)';
-    g.fillRect(256, 232, 256, 8);
-    for (let i = 0; i < 4; i++) pane(520 + i * 63, 66, 50, 104, 70 + rnd() * 24);
-    for (let x = 768; x < 1024; x += 9) { g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x, 0, 3, h); }
-    g.fillStyle = '#7f8b90';
-    g.fillRect(800, 52, 190, 34);
-  });
-}

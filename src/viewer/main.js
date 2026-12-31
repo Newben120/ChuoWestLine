@@ -12,6 +12,7 @@ import dimensions from '../../vendor/k20/data/dimensions.json';
 import interior from '../../vendor/k20/data/interior.json';
 import { loadFormation, loadSaloon } from '../../vendor/k20/vehicle/index.js';
 import { Ground } from '../line/ground.js';
+import { Town } from '../line/town.js';
 import { Line } from '../line/line.js';
 import { Parts } from '../line/parts.js';
 import { Catenary } from '../line/catenary.js';
@@ -74,7 +75,7 @@ class App {
 
   async load() {
     const progress = (v) => { $('load').querySelector('progress').value = v; };
-    const [{ formation, errors }, ground, parts, scenery, ...stocks] = await Promise.all([
+    const [{ formation, errors }, ground, parts, scenery, town, ...stocks] = await Promise.all([
       loadFormation({
         formation: formationData, displays, dimensions, interior, lampLights: false, resolveUrl: (def) => `${BASE}k20/${def.id}.glb`,
         onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
@@ -82,6 +83,7 @@ class App {
       Ground.load(`${BASE}world/`),
       Parts.load(`${BASE}parts/`, ['track', 'catenary']),
       Scenery.load(`${BASE}sets/`),
+      Town.load(BASE, this.coarse),
       Stock.load(`${BASE}trains/`, 'k20'),
       Stock.load(`${BASE}trains/`, 'a4'),
     ]);
@@ -90,6 +92,7 @@ class App {
     this.ground = ground;
     this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks);
     this.scenery = scenery;
+    this.town = town;
     this.structures = new Structures(this.line);
     this.catenary = new Catenary(this.line, parts, catenary);
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
@@ -99,7 +102,7 @@ class App {
       plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
     });
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
-    this.world.add(ground.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.fleet.group);
+    this.world.add(ground.group, town.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.fleet.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line);
     this.cameras = new Cameras(this, $('view'));
@@ -285,7 +288,8 @@ class App {
     this.rails.update(eye, this.still ? 40 : 3);
     const strung = this.catenary.update(eye, this.still ? 60 : 1);
     const built = this.scenery.update(eye) && strung;
-    this.settled = this.ground.update(eye, this.still ? 40 : 1) && built;
+    const housed = this.town.update(eye, this.still ? 60 : 1);
+    this.settled = this.ground.update(eye) && built && housed;
     this.sky.follow(cameras.shade.clone().sub(this.origin));
     this.sky.reach(cameras.reach);
     this.renderer.toneMappingExposure = EXPOSURE[room];

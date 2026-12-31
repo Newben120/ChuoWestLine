@@ -9,6 +9,7 @@ import os
 import pickle
 import struct
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -104,7 +105,7 @@ def rectangles(ring):
     return u, out, 1 - left / p.area
 
 
-def main():
+def town(part, parts):
     route = json.load(open(os.path.join(HERE, '..', 'data', 'route.json')))
     section = json.load(open(os.path.join(HERE, '..', 'data', 'section.json')))
     tracks = np.concatenate([np.stack([t['x'], t['y'], t['z']], 1)[::2] for t in route['tracks']])
@@ -114,6 +115,9 @@ def main():
     line = cKDTree(D)
     step = down['length'] / (len(D) - 1)
     town = pickle.load(open(os.path.join(CACHE, 'plateau', 'town.pkl'), 'rb'))
+    town['bldg'].sort(key=lambda b: b['ring'][0][0] // 300 * 1e6 + b['ring'][0][1])
+    n = len(town['bldg'])
+    town['bldg'] = town['bldg'][n * part // parts:n * (part + 1) // parts]
     dem = Dem(os.path.join(CACHE, 'd15'))
     height = lambda x, z: dem(np.asarray(x) + geo.E0, geo.N0 - np.asarray(z))
     view = Ortho(os.path.join(CACHE, 'ortho'), 0, 0, 0, 0)
@@ -286,6 +290,18 @@ def main():
         chunks.setdefault((cx, cz), []).append(rec)
         stats[style] = stats.get(style, 0) + 1
         stats[f'roof {kind}'] = stats.get(f'roof {kind}', 0) + 1
+    return chunks, stats, skipped
+
+
+def main():
+    chunks, stats, skipped = {}, {}, {}
+    with ProcessPoolExecutor(4) as pool:
+        for c, s, k in pool.map(town, range(8), [8] * 8):
+            for key, recs in c.items():
+                chunks.setdefault(key, []).extend(recs)
+            for a, b in ((stats, s), (skipped, k)):
+                for key, v in b.items():
+                    a[key] = a.get(key, 0) + v
     blob, index = bytearray(), []
     for k in sorted(chunks):
         data = b''.join(chunks[k])
@@ -296,4 +312,5 @@ def main():
     print('MB', round(len(blob) / 1e6, 2), 'buildings', sum(len(v) for v in chunks.values()), skipped, stats)
 
 
-main()
+if __name__ == '__main__':
+    main()

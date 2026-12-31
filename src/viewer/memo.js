@@ -1,0 +1,26 @@
+const KEY = 'chuo-west-line', FRESH = 180000, EVERY = 2;
+
+const read = () => { try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; } };
+const write = (v) => { try { sessionStorage.setItem(KEY, JSON.stringify(v)); } catch { /* a page without storage starts from the beginning */ } };
+
+/** Remembers for this tab where the visitor stands, so that a page that had to be loaded again goes on from there. */
+export class Memo {
+  constructor(app) {
+    this.app = app;
+    this.wait = EVERY;
+    const old = read();
+    const fresh = old && Date.now() - old.at < FRESH;
+    this.again = fresh ? (old.again ?? 0) + 1 : 0;
+    this.found = fresh && this.again <= 3 ? old : null;
+  }
+
+  update(dt) {
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    this.wait = EVERY;
+    const { walker, fleet, day } = this.app;
+    this.age = (this.age ?? 0) + EVERY;
+    if (this.age > 60) this.again = 0;                                       // it has run well for a while
+    write({ at: Date.now(), again: this.again, now: fleet.now, day, station: walker.place.station, platform: walker.place.p.id, s: walker.s, f: walker.f, yaw: walker.look.yaw, pitch: walker.look.pitch });
+  }
+}

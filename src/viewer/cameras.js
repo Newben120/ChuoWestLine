@@ -1,5 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { left } from '../line/track.js';
+import { Input } from './input.js';
 
 const UP = new Vector3(0, 1, 0);
 const SIDEWAYS = new Vector3(1, 0, 0);
@@ -27,7 +28,13 @@ export class Cameras {
       top: { label: '上空', update: () => this.#top() },
     };
     this.fixed = null;                                                     // { eye, to, fov } on the line: a camera anywhere, for pictures
-    this.#input(element);
+    this.input = new Input(element, {
+      walks: () => this.id === 'walk' && !this.fixed,
+      walk: (right, ahead) => { app.walker.stick = [right, ahead]; },
+      turn: (x, y) => this.turn(x, y),
+      zoom: (f) => this.zoom(f),
+      tap: (x, y) => this.#tap(x, y),
+    });
   }
 
   use(id) {
@@ -51,6 +58,7 @@ export class Cameras {
   update(dt) {
     const { camera } = this.app;
     this.dt = dt;
+    this.input.update(dt);
     camera.near = this.room === 'out' ? (this.id === 'walk' ? 0.15 : 0.3) : 0.08;
     if (this.fixed) this.#stand(this.fixed); else this.views[this.id].update();
     camera.updateProjectionMatrix();
@@ -72,6 +80,7 @@ export class Cameras {
     const { camera, walker } = this.app;
     walker.update(this.dt);
     this.eye.copy(walker.eye);
+    this.eye.y += walker.bob;
     const { yaw, pitch, zoom } = walker.look;
     camera.fov = 58 / zoom;
     camera.up.copy(UP);
@@ -161,47 +170,31 @@ export class Cameras {
     this.reach = 260;
   }
 
-  #input(element) {
-    const fingers = new Map();
-    let spread = 0;
-    const zoom = (f) => {
-      if (this.id === 'walk') this.app.walker.look.zoom = MathUtils.clamp(this.app.walker.look.zoom * f, 0.8, 8);
-      else if (this.id === 'out') this.orbit.far = MathUtils.clamp(this.orbit.far / f, 7, 900);
-      else this.look.zoom = MathUtils.clamp(this.look.zoom * f, this.id === 'top' ? 0.15 : 0.6, this.id === 'top' ? 6 : 6);
-    };
-    element.addEventListener('pointerdown', (e) => {
-      element.setPointerCapture(e.pointerId);
-      fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      spread = 0;
-    });
-    element.addEventListener('pointermove', (e) => {
-      const was = fingers.get(e.pointerId);
-      if (!was) return;
-      const dx = e.clientX - was[0], dy = e.clientY - was[1];
-      fingers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (fingers.size === 2) {
-        const [a, b] = [...fingers.values()];
-        const now = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (spread) zoom(now / spread);
-        spread = now;
-        return;
-      }
-      if (this.id === 'walk') {
-        const { look } = this.app.walker;
-        look.yaw += dx * 0.0032 / look.zoom;
-        look.pitch = MathUtils.clamp(look.pitch + dy * 0.0028 / look.zoom, -1.2, 1.2);
-      } else if (this.id === 'out') {
-        this.orbit.yaw -= dx * 0.005;
-        this.orbit.pitch = MathUtils.clamp(this.orbit.pitch + dy * 0.004, 0.0, 1.5);
-      } else {
-        this.look.yaw += dx * 0.0032 / this.look.zoom;
-        this.look.pitch = MathUtils.clamp(this.look.pitch + dy * 0.0028 / this.look.zoom, -0.9, 0.9);
-      }
-    });
-    for (const type of ['pointerup', 'pointercancel']) element.addEventListener(type, (e) => { fingers.delete(e.pointerId); spread = 0; });
-    element.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      zoom(Math.exp(-e.deltaY * 0.0012));
-    }, { passive: false });
+  zoom(f) {
+    const { look } = this.app.walker;
+    if (this.id === 'walk') look.zoom = MathUtils.clamp(look.zoom * f, 0.8, 8);
+    else if (this.id === 'out') this.orbit.far = MathUtils.clamp(this.orbit.far / f, 7, 900);
+    else this.look.zoom = MathUtils.clamp(this.look.zoom * f, this.id === 'top' ? 0.15 : 0.6, 6);
+  }
+
+  /** Turn the view. @param {number} x to the right @param {number} y down, radians */
+  turn(x, y) {
+    if (this.id === 'out') {
+      this.orbit.yaw -= x * 1.5;
+      this.orbit.pitch = MathUtils.clamp(this.orbit.pitch + y * 1.4, 0.0, 1.5);
+      return;
+    }
+    const walk = this.id === 'walk', look = walk ? this.app.walker.look : this.look, most = walk ? 1.35 : 0.9;
+    look.yaw += x / look.zoom;
+    look.pitch = MathUtils.clamp(look.pitch + y / look.zoom, -most, most);
+  }
+
+  /** A tap on the ground of the platform. */
+  #tap(x, y) {
+    if (this.id !== 'walk' || this.fixed) return;
+    const { camera, walker } = this.app, { innerWidth: w, innerHeight: h } = window;
+    camera.updateMatrixWorld();
+    const ray = new Vector3(x / w * 2 - 1, 1 - y / h * 2, 0.5).unproject(camera).sub(camera.position).normalize();
+    this.app.mark?.show(walker.goTo(ray));
   }
 }

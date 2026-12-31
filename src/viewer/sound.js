@@ -1,7 +1,9 @@
 import { Vector3 } from 'three';
+import { Ambience } from './ambience.js';
+import { makeSteps } from './steps.js';
 
-// Doors (recordings of the set K20, 211-5000-Tokai), the signal to start (recording given by the user) and, as a stand-in,
-// the rushing of the wheels made from noise.
+// Doors (recordings of the set K20, 211-5000-Tokai), the signal to start (recording given by the user) and, as stand-ins made from
+// numbers, the rushing of the wheels, footsteps (steps.js) and the air round the line (ambience.js).
 
 const FILES = { open: 'k20/sound/door_open.mp3', close: 'k20/sound/door_close.mp3', chime: 'k20/sound/door_chime.mp3', buzzer: 'sound/buzzer.mp3' };
 
@@ -39,6 +41,8 @@ export class Sound {
     this.rush = new GainNode(c, { gain: 0 });
     source.connect(this.tone).connect(this.rush).connect(this.out);
     source.start();
+    this.steps = makeSteps(c);
+    this.air = new Ambience(c, this.out);
   }
 
   setOn(on) {
@@ -56,6 +60,27 @@ export class Sound {
     const tone = new BiquadFilterNode(c, { type: 'lowpass', frequency: walls ? 1100 : 18000, Q: 0.4 });
     source.connect(tone).connect(level).connect(this.out);
     source.start(c.currentTime + delay + distance / 343, from);
+  }
+
+  /** A step of the visitor. @param {{ground: string, pace: number, foot: number}} step foot: -1 left, 1 right */
+  step({ ground, pace, foot }) {
+    const c = this.context;
+    if (!this.on || !c) return;
+    const list = this.steps[ground];
+    let i = Math.floor(Math.random() * (list.length - 1));
+    if (i >= this.lastStep) i += 1;                                          // never the same one twice
+    this.lastStep = i;
+    const source = new AudioBufferSourceNode(c, { buffer: list[i], playbackRate: 0.94 + Math.random() * 0.12 });
+    const loud = (0.32 + 0.13 * Math.min(pace, 4)) * (0.85 + Math.random() * 0.3);
+    source.connect(new GainNode(c, { gain: loud })).connect(new StereoPannerNode(c, { pan: foot * 0.12 })).connect(this.out);
+    source.start();
+  }
+
+  /** The air round the visitor. @see Ambience.update */
+  around(dt, place, air) {
+    if (!this.on || !this.air || this.context.state !== 'running') return;
+    this.air.settle(place);
+    this.air.update(dt, air);
   }
 
   /** @param {number} speed km/h @param {number} distance @param {boolean} inside */

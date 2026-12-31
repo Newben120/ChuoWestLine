@@ -23,6 +23,12 @@ export function blow(dt, train, eye) {
   } else wind.gustFrom.value.w = wind.gustTo.value.w = 0;
 }
 
+/** The same as in the shader below, for the ear. @param {Vector3} p in the scene @returns {number} 0..1 */
+export function gust(p) {
+  const w = wind.windWay.value, t = wind.windTime.value, a = p.x * w.x + p.z * w.y, b = p.z * w.x - p.x * w.y;
+  return 0.5 + 0.22 * Math.sin(a * 0.11 - t * 0.75 + 1.3 * Math.sin(b * 0.05 + t * 0.07)) + 0.17 * Math.sin(a * 0.27 - t * 1.5 + b * 0.13) + 0.11 * Math.sin(a * 0.63 - t * 2.6 - b * 0.31);
+}
+
 export const GUST = /* glsl */ `
   uniform float windTime, windPower;
   uniform vec2 windWay, windEye;

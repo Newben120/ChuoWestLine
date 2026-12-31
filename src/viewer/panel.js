@@ -52,7 +52,7 @@ export class Panel {
     $('sounds').append(this.sound);
     $('bare').addEventListener('click', () => $('bare').textContent = document.body.classList.toggle('bare') ? '表示を戻す' : '表示を隠す');
     $('board').addEventListener('click', () => app.step());
-    this.#joystick();
+    $('head').addEventListener('click', () => $('head').setAttribute('aria-expanded', document.body.classList.toggle('more')));
   }
 
   open() {
@@ -84,31 +84,14 @@ export class Panel {
     return from && to ? `${from}〜${to}` : to ? `まもなく${to}` : `${from}を出た`;
   }
 
-  /** Left foot of the screen: a stick to walk with on a touch screen. */
-  #joystick() {
-    const pad = $('stick'), knob = pad.firstElementChild;
-    const { walker } = this.app;
-    const move = (e) => {
-      const r = pad.getBoundingClientRect();
-      let x = (e.clientX - r.left - r.width / 2) / (r.width * 0.36), y = (e.clientY - r.top - r.height / 2) / (r.height * 0.36);
-      const l = Math.max(1, Math.hypot(x, y));
-      x /= l;
-      y /= l;
-      walker.stick = [x, -y];
-      knob.style.translate = `${x * r.width * 0.28}px ${y * r.height * 0.28}px`;
-    };
-    const end = () => { walker.stick = [0, 0]; knob.style.translate = ''; };
-    pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); move(e); });
-    pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) move(e); });
-    pad.addEventListener('pointerup', end);
-    pad.addEventListener('pointercancel', end);
-  }
-
   /** Next trains from the platform the visitor stands on. */
   #board() {
     const { app } = this;
     const { station, p } = app.walker.place;
     const { now } = app.fleet;
+    const moment = `${station}${p.id}${Math.floor(now)}`;
+    if (moment === this.moment) return;
+    this.moment = moment;
     const rows = [];
     for (const plan of app.fleet.plans) {
       const stop = plan.stops.find((s) => s.name === station);
@@ -142,6 +125,7 @@ export class Panel {
     text('clock', `${clock(fleet.now, true)}`);
     text('day', app.day === 'weekday' ? '平日' : '土休日');
     if (walking) {
+      if (walker.pace > 0.5) $('hint').classList.add('done');
       text('where', `${walker.place.station}  ${walker.place.p.label ?? walker.place.p.id}`);
       text('what', '');
       this.#board();
@@ -155,7 +139,9 @@ export class Panel {
       text('bc', String(Math.round(train.bc)));
       text('state', service.status);
     }
-    for (const [id, b] of this.views) b.hidden = id !== 'walk' && !service || ['cab', 'desk', 'window'].includes(id) && !app.inside;
+    for (const [id, b] of this.views) b.hidden = !service || ['cab', 'desk', 'window'].includes(id) && !app.inside;
+    this.wait = ((this.wait ?? 0) + 1) % 8;
+    if (this.wait) return;
     const step = app.offer();
     $('board').hidden = !step;
     if (step) text('board', step.label);

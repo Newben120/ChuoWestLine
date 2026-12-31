@@ -15,7 +15,7 @@ import { loadFormation, loadSaloon } from '../../vendor/k20/vehicle/index.js';
 import { Ground } from '../line/ground.js';
 import { Town } from '../line/town.js';
 import { Yards } from '../line/yards.js';
-import { blow, wind } from '../line/wind.js';
+import { blow, gust, wind } from '../line/wind.js';
 import { forgetImage, forgetShapes, lean, restSigns } from '../line/lean.js';
 import { Line } from '../line/line.js';
 import { Parts } from '../line/parts.js';
@@ -31,7 +31,10 @@ import { Conductor, Driver } from '../train/crew.js';
 import { Fleet, Hero } from '../train/fleet.js';
 import { Stock } from '../train/stock.js';
 import { plans, seconds } from '../train/timetable.js';
+import { Surroundings } from './ambience.js';
 import { Cameras } from './cameras.js';
+import { Mark } from './mark.js';
+import { Memo } from './memo.js';
 import { Panel } from './panel.js';
 import { Sky } from './sky.js';
 import { distance, Sound } from './sound.js';
@@ -99,7 +102,14 @@ class App {
     this.sky = new Sky(this.renderer, this.scene, this.coarse ? 2048 : 4096);
     this.sound = new Sound(BASE);
     this.pace = 1;
-    this.day = query.get('day') === 'holiday' ? 'holiday' : 'weekday';
+    this.memo = new Memo(this);
+    const { found } = location.search ? {} : this.memo;
+    this.found = found;
+    this.day = (query.get('day') ?? found?.day) === 'holiday' ? 'holiday' : 'weekday';
+    $('view').addEventListener('webglcontextlost', (e) => {                    // shapes and pictures are not kept, so the page starts again where it was
+      e.preventDefault();
+      if (this.memo.again < 3) location.reload();
+    });
     this.saloons = new Map();
     this.line = new Line(route, section, operation, structures);
     addEventListener('resize', () => this.#resize());
@@ -148,6 +158,11 @@ class App {
     this.world.add(this.boards.group, this.pits.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line, scenery.sets);
+    this.walker.stepped = (step) => this.sound.step(step);
+    this.walker.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.mark = new Mark(this.walker);
+    this.world.add(this.mark.mesh);
+    this.round = new Surroundings(town, this.yards);
     this.cameras = new Cameras(this, $('view'));
     this.panel = new Panel(this);
     this.#begin();
@@ -160,9 +175,11 @@ class App {
 
   /** Where the visit starts; the address can say so for checks and for pictures: ?t=13:25&at=千種&view=walk, ?train=143M&view=cab&u=5000&v=60 */
   #begin() {
-    this.setTime(seconds(query.get('t') ?? '13:24:50'));
+    const { found } = this;
+    this.setTime(found?.now ?? seconds(query.get('t') ?? '13:24:50'));
     const at = query.get('at'), no = query.get('train');
-    this.walker.stand(at ?? '千種', query.get('platform') ?? undefined, query.has('s') ? Number(query.get('s')) : undefined);
+    if (found) this.walker.resume(found);
+    else this.walker.stand(at ?? '千種', query.get('platform') ?? undefined, query.has('s') ? Number(query.get('s')) : undefined);
     if (query.has('yaw')) this.walker.look.yaw = Number(query.get('yaw'));
     this.cameras.use('walk');
     if (query.has('eye')) {                                                    // ?eye=4395,22,-7&to=4425,0,-1: along the down track, to the left, above rail level
@@ -345,6 +362,9 @@ class App {
     this.sky.reach(cameras.reach);
     this.renderer.toneMappingExposure = EXPOSURE[room];
     this.#noise(eye, room);
+    this.#air(dt, eye, room);
+    this.mark.update(dt);
+    this.memo.update(dt);
     this.panel.update();
     if (this.still && !(this.settled && ready)) return;                      // pictures for checks: only the finished one
     this.renderer.render(this.scene, this.camera);
@@ -375,6 +395,22 @@ class App {
       if (l > loud) { loud = l; best = [s.train.speed, d]; }
     }
     this.sound.run(...best, false);
+  }
+
+  /** The air round the visitor: quiet behind closed doors; a train at rest hums. */
+  #air(dt, eye, room) {
+    let idle = 0, open = 1;
+    for (const s of this.fleet.services) {
+      const d = s.consist.distance(eye);
+      if (d < 60) idle = Math.max(idle, (1 - Math.min(1, s.train.speed / 25)) * 3.5 / (3.5 + d));
+    }
+    if (room !== 'out') {
+      const { doors } = this.seat.pose;
+      open = room === 'saloon' ? 0.06 + 0.6 * Math.max(doors.widest('L'), doors.widest('R')) : 0.06;
+      idle = Math.max(idle, 0.35);
+    }
+    const { walker, id } = this.cameras.id === 'walk' ? { walker: this.walker, id: 'walk' } : { id: this.cameras.id };
+    this.sound.around(dt, this.round.look(dt, eye), { gust: gust(this.camera.position), yaw: id === 'walk' ? walker.look.yaw : 0, open, idle });
   }
 
   /** Driver and conductor of the train that is shown in full, and the handles and gauges of its cab. */

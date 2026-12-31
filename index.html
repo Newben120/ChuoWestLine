@@ -10,7 +10,7 @@
 <body>
 <canvas id="view" tabindex="0" aria-label="3D表示"></canvas>
 <div id="load" role="status"><p>読み込み中</p><progress max="1" value="0"></progress></div>
-<header>
+<header id="head">
   <p id="hour"><span id="clock"></span><span id="day"></span></p>
   <p id="where"></p>
   <p id="what"></p>
@@ -19,6 +19,7 @@
 <p id="credit">地図・標高: 国土地理院<br>建物・道路・土地利用: 国土交通省 PLATEAU (名古屋市、春日井市) を加工</p>
 <table id="board-list" aria-label="このホームの発車案内"><tbody id="next"></tbody></table>
 <div id="stick" aria-hidden="true"><i></i></div>
+<p id="hint"><span class="touch">左側で歩く・右側で見回す・地面をタップでそこへ行く</span><span class="mouse">WASDで歩く・ドラッグで見回す・地面をクリックでそこへ行く</span></p>
 <button type="button" id="board" hidden></button>
 <section id="desk" aria-label="運転状況">
   <p class="big"><output id="speed">0</output><span>km/h</span></p>

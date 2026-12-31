@@ -71,8 +71,15 @@
 ## 点検
 - `node tools/check_day.mjs weekday 7:00 8:00` 列車の重なり、時刻とのずれ、信号での停車。1時間ずつ並べて走らせる。
 - `node tools/check_walk.mjs` ホームを端から端まで歩けるか、最初に立つ所に物がないか。
+- `node tools/check_phone.cjs 確認するURL` スマホの設定で開き、使うメモリ、歩く速さ、タップで着けるかを見る (先に `npx vite build --minify false --outDir build/dist-raw` を配信しておく)。
 - `node tools/poles.mjs 始 終` 架線柱の位置。`node tools/stops.mjs` 停止位置。
 
 ## 軽さ
 - 見える距離で3段階に切り替える (45 m、250 m)。くり返す模様 (床、石積み、屋根の波、タイル) は形にせず `src/line/floor.js` で計算して描く。
 - 近くの列車1本だけを細かい車両で描く。草木の揺れも計算で動かし、形は増やさない。
+- メモリ: `src/line/lean.js`。大きい絵は `tools/pack_astc.py` で ASTC にして `public/astc` に置き、スマホではそちらを使う (`?astc` を付けるとPCでも使う)。絵を変えたら作り直す。形の数値と絵の元は、画面側に送ったら手放す。あとで読む数値は `keep()` で残す。
+- 線路、地面の塗り分け、駅は、近い所だけ細かく持ち、離れたら捨てる。画面の描画が失われたら、同じ場所と時刻から開き直す (`src/viewer/memo.js`)。
+
+## 操作と音
+- 操作: `src/viewer/input.js` (指とマウス)、`src/viewer/walker.js` (歩き)、`src/viewer/route.js` (物を避ける道順)。
+- 音: `src/viewer/sound.js`。足音は `steps.js`、環境音は `ambience.js` が計算で作る。街の音の大きさは周りの建物、鳥と葉の音は周りの木から決まる。

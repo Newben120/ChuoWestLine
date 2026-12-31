@@ -1,6 +1,6 @@
 """Says what covers the ground: public/world/cover.bin, three small pictures for each square of public/world/ground.json.
 
-first   grey: distance to the edge of the carriageway (128 = edge, 3 m either way)
+first   grey: distance to the edge of the carriageway (128 = edge, 1.6 m either way)
 second  grey: share of plants
 third   red: 0 soil, 128 gravel, 255 paved; green: how light the surface is beside its usual tone (128 = as usual);
         blue: 0 vegetable field, 128 neither, 255 rice
@@ -155,7 +155,7 @@ def picture(c):
     grey = lambda a: np.repeat(np.clip(np.round(a), 0, 255).astype(np.uint8)[..., None], 3, 2)
     third = np.stack([paved * 255, tone, 128 + rice * 127 - crop * 128], -1)
     out = []
-    for a, s, q in ((grey(128 + sdf / 3 * 127), size, 72), (grey(plants * 255), size, 50), (third, size // 2, 70)):
+    for a, s, q in ((grey(128 + sdf / 1.6 * 127), size, 90), (grey(plants * 255), size, 50), (third, size // 2, 70)):
         f = io.BytesIO()
         im = Image.fromarray(np.clip(np.round(a), 0, 255).astype(np.uint8))
         (im if s == size else im.resize((s, s), Image.BOX)).save(f, 'WEBP', quality=q, method=5)

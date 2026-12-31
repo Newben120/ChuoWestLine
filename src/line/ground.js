@@ -64,7 +64,7 @@ export class Ground {
           vec4 c3 = texture2D(coverC, vCover), b = vec4(smoothstep(0.62, 0.8, c3.b), smoothstep(0.38, 0.2, c3.b), c3.g, 1.0);
           a.b = c3.r;
           float spot = texture2D(spots, vPlace / 3.2).r - 0.5, broad = texture2D(spots, vPlace.yx / 25.0).r - 0.5;
-          float edge = (a.r - 0.502) * 6.05 + spot * 0.05;
+          float edge = (a.r - 0.502) * 3.21;
           float px = max(length(vec2(dFdx(edge), dFdy(edge))), 0.03);
           float road = clamp(edge / px + 0.5, 0.0, 1.0);
           float tone = clamp(0.55 + b.b * 0.9, 0.6, 1.5);

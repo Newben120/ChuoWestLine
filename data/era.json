@@ -1,12 +1,44 @@
 {
-  "materials": { "from": 2012, "to": 2023, "source": "user" },
-  "baseline": { "from": "2021-03", "to": "2022-03-11", "status": "proposed" },
-  "carCounts": [4, 6, 8, 10],
-  "excludedServices": ["区間快速"],
+  "materials": {
+    "from": 2012,
+    "to": 2023,
+    "source": "user"
+  },
+  "baseline": {
+    "from": "2020-03-14",
+    "to": "2021-03-12",
+    "status": "proposed",
+    "reason": "利用者提供の運用表 (U2) の時刻改正に合わせる"
+  },
+  "carCounts": [
+    4,
+    6,
+    8,
+    10
+  ],
+  "excludedServices": [
+    "区間快速"
+  ],
   "events": [
-    { "date": "2022-03-05", "event": "315系の営業運転開始", "ref": "W3" },
-    { "date": "2022-03-12", "event": "全ての快速・普通列車を8両編成に統一", "ref": "W1" },
-    { "date": "2023-10", "event": "211系の定期運用終了 (中央線)", "ref": "W1" },
-    { "date": "2024-03-16", "event": "区間快速を新設", "ref": "W1" }
+    {
+      "date": "2022-03-05",
+      "event": "315系の営業運転開始",
+      "ref": "W3"
+    },
+    {
+      "date": "2022-03-12",
+      "event": "全ての快速・普通列車を8両編成に統一",
+      "ref": "W1"
+    },
+    {
+      "date": "2023-10",
+      "event": "211系の定期運用終了 (中央線)",
+      "ref": "W1"
+    },
+    {
+      "date": "2024-03-16",
+      "event": "区間快速を新設",
+      "ref": "W1"
+    }
   ]
 }

@@ -1,20 +1,57 @@
 {
-  "id": "jokoji",
-  "status": "provisional",
-  "kmFromNagoya": { "from": 27.0, "to": 30.0 },
+  "id": "chikusa-kozoji",
+  "status": "decided",
+  "decidedBy": "U1",
+  "kmFromNagoya": null,
   "stations": [
     {
-      "name": "定光寺",
-      "number": "CF10",
-      "kmFromNagoya": 28.1,
-      "lat": 35.278228,
-      "lon": 137.081078,
-      "layout": "相対式ホーム2面2線",
-      "tracks": { "1": "上り 名古屋方面", "2": "下り 多治見・中津川方面" },
-      "ref": "W2",
+      "name": "千種",
       "platform": null,
-      "stopMarks": []
+      "stopMarks": [],
+      "signals": []
+    },
+    {
+      "name": "大曽根",
+      "platform": null,
+      "stopMarks": [],
+      "signals": []
+    },
+    {
+      "name": "新守山",
+      "platform": null,
+      "stopMarks": [],
+      "signals": []
+    },
+    {
+      "name": "勝川",
+      "platform": null,
+      "stopMarks": [],
+      "signals": []
+    },
+    {
+      "name": "春日井",
+      "platform": null,
+      "stopMarks": [],
+      "signals": []
+    },
+    {
+      "name": "神領",
+      "platform": null,
+      "stopMarks": [],
+      "signals": []
+    },
+    {
+      "name": "高蔵寺",
+      "platform": null,
+      "stopMarks": [],
+      "signals": []
     }
   ],
-  "neighbours": { "nagoyaSide": "高蔵寺 (4.1 km)", "nakatsugawaSide": "古虎渓 (3.5 km)" }
+  "tunnels": 0,
+  "tunnelsRef": "G1",
+  "later": [
+    "高蔵寺〜多治見",
+    "多治見〜中津川",
+    "名古屋〜千種"
+  ]
 }

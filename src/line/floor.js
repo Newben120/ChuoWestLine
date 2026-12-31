@@ -115,6 +115,14 @@ const DRAW = /* glsl */ `
           float dash = span(d, w.x, block - 0.10, block - 0.03) * step(0.38, fract(p.y / 1.0)) * smoothstep(-0.30, -0.12, fine + mid);
           c = mix(c, vec3(0.56, 0.55, 0.52), dash * 0.8);
         }
+      } else if (plan > 0.5 && plan < 2.5) {                            // ends left as they were: kerb stones, old brown surface full of cracks
+        c = mix(c * vec3(1.30, 1.10, 0.95), c, s0);
+        float k = hash1(vec2(floor(p.y / 0.3), 3.0 + floor(d / 0.36)));
+        c = mix(c, mix(vec3(0.120, 0.112, 0.096), vec3(0.205, 0.195, 0.172), k) * (1.0 + 0.7 * mid + 0.9 * fine), s0);
+        c *= 1.0 - 0.6 * s0 * max(every(p.y, w.y, 0.3, 0.012), every(d, w.x, 0.36, 0.012));
+        float line = abs(spot(g0 / 11.0 + 0.23) + 0.30 * spot(g0 / 1.3 + 0.5));
+        c *= 1.0 - 0.6 * (1.0 - s0) * (1.0 - smoothstep(0.002, 0.011, line)) * (1.0 - smoothstep(0.03, 0.08, px));
+        c = mix(c, vec3(0.085, 0.100, 0.040), 0.55 * smoothstep(0.03, 0.25, spot(g0 / 3.1) + 0.6 * fine));
       } else {                                                          // ends without trains: a white band
         float band = span(d, w.x, 0.84, 1.14) * smoothstep(-0.36, -0.20, fine + 0.6 * mid);
         c = mix(c, vec3(0.58, 0.57, 0.53) * (1.0 + 0.4 * mid), band * 0.88);

@@ -491,6 +491,17 @@ class Station:
 
     # ------------------------------------------------------------ things on the platform
 
+    def hung_board(self, s, off, up, key, w, h, face, foot):
+        """Advertisement on two posts beside the track. face: 1 = seen from the left, -1 = from the right."""
+        t = -90 if face > 0 else 90
+        M = self.st.frame(s, off, 0, turn=t)
+        for level in (0, 1):
+            p = self.st.part(level, s)
+            p.box((0, up, 0.03), (w + 0.1, h + 0.1, 0.06), 'pole_grey', matrix=M)
+            for x in (-w * 0.35, w * 0.35):
+                p.box((x, (up + foot) / 2, 0.09), (0.09, up - foot + h * 0.4, 0.07), 'pole_grey', matrix=M)
+        self.poster(s, off, up, key, w, h, t, z=-0.004)
+
     def bench(self, s, off, n=4, tone_='plastic_orange', double=False, turn=0.0, block=True):
         """Row of shell seats along the track; sits facing the right of the line (turn=180: the left)."""
         st = self.st
@@ -520,7 +531,7 @@ class Station:
             r = 0.62 if double else 0.55
             self.block(s - n * 0.28 - 0.1, s + n * 0.28 + 0.1, off - r, off + (r if double else 0.15) if turn == 0 else off + r)
 
-    def machine(self, s, off, key, turn=90, tone_='steel_white', w=1.0, h=1.83, deep=0.72):
+    def machine(self, s, off, key, turn=90, tone_='steel_white', w=1.0, h=1.83, deep=0.72, block=True):
         """Drink machine; turn: direction of its back."""
         st = self.st
         for level in (0, 1):
@@ -529,7 +540,8 @@ class Station:
             p.box((0, 0.03, 0.02), (w * 0.96, 0.06, deep * 0.9), 'paint_black', matrix=M)
         self.later(lambda: [self.picture(self.st.part(l, s), self.st.frame(s, off, self.h, turn=turn), key, w * 0.985, h * 0.985, y=h / 2 + 0.05, z=-deep / 2 - 0.004) for l in (0, 1)])
         r = max(w, deep) / 2 + 0.05
-        self.block(s - r, s + r, off - r, off + r)
+        if block:
+            self.block(s - r, s + r, off - r, off + r)
 
     def bins(self, s, off, turn=90, n=3):
         """Row of stainless bins with round and slotted openings."""

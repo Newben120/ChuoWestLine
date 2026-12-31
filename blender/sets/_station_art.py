@@ -169,16 +169,16 @@ def exit_sign(atlas, key, parts, w=900, h=116):
     atlas.draw(key, w, h, go)
 
 
-def train_board(atlas, key, halves, w=960, h=190, clock=True):
+def train_board(atlas, key, halves, w=960, h=190, clock=True, brown=(30, 28, 27)):
     """The boards of 2014: black, two halves with a clock of lamps between them. halves: [(number, [(type, time, to, cars), ...], running text or None), ...]"""
     def go(d, *_):
-        box(d, 0, 0, w, h, (30, 28, 27))
+        box(d, 0, 0, w, h, brown)
         gap = h * 0.62 if clock else h * 0.1
-        wide = (w - gap) / 2
+        wide = (w - gap) / 2 if len(halves) > 1 else w
         for i, (n, trains, note) in enumerate(halves):
             x = i * (wide + gap)
             box(d, x + 8, h * 0.40, x + wide - 8, h * 0.95, (12, 11, 11))
-            number_box(d, x + 22, h * 0.07, h * 0.22, n, (225, 225, 220), (30, 28, 27))
+            number_box(d, x + 22, h * 0.07, h * 0.22, n, (225, 225, 220), brown)
             text(d, (x + 22 + h * 0.36, h * 0.13), '発車ご案内', 'gothic', h * 0.125, (225, 225, 220), 'lm')
             text(d, (x + 22 + h * 0.36, h * 0.255), 'Train Departures', 'gothic', h * 0.065, (200, 200, 196), 'lm')
             for u, s in ((0.08, '種別'), (0.27, '発車時刻'), (0.55, '行先'), (0.83, '両数')):
@@ -272,6 +272,15 @@ def notices(atlas):
         atlas.draw(f'car{n}', 64, 64, car, (238, 238, 232, 0))
 
 
+def door_numbers(atlas, last=30):
+    """d1..d30: white discs on the edge slab, one for each door of the longest train."""
+    for n in range(1, last + 1):
+        def disc(d, w, h, n=n):
+            d.ellipse([SCALE, SCALE, (w - 1) * SCALE, (h - 1) * SCALE], fill=(232, 232, 226, 255))
+            text(d, (w / 2, h * 0.48), str(n), 'bold', h * (0.72 if n < 10 else 0.58), (46, 46, 48))
+        atlas.draw(f'd{n}', 56, 56, disc, (232, 232, 226, 0))
+
+
 def upright_name(atlas, kana, key='upright', w=96, h=520):
     """Tall name plate for columns: orange ends, kana downward, JR mark below."""
     def go(d, *_):
@@ -323,7 +332,7 @@ def timetable(atlas, key, station, title, dirs, w=430, h=640):
             for r in runs:
                 if r['dir'] != way:
                     continue
-                for name, arr, dep in r['at']:
+                for name, arr, dep in ((*q, None)[:3] for q in r['at']):
                     if name == station and dep and arr != '=' and '=' not in str(arr) and '=' not in str(dep):
                         hh, mm = dep.split(':')[:2]
                         hours.setdefault(int(hh) % 24, []).append((int(mm), r['type'], r['to']))

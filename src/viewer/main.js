@@ -22,6 +22,7 @@ import { Catenary } from '../line/catenary.js';
 import { Rails } from '../line/rails.js';
 import { Scenery } from '../line/scenery.js';
 import { Signage } from '../line/signage.js';
+import { Boards } from '../line/boards.js';
 import { Structures } from '../line/structures.js';
 import { Signals } from '../train/signals.js';
 import { Conductor, Driver } from '../train/crew.js';
@@ -136,9 +137,10 @@ class App {
       plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
     });
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
-    this.world.add(ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group);
+    this.boards = new Boards(scenery.sets);
+    this.world.add(this.boards.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
-    this.walker = new Walker(this.structures, this.line);
+    this.walker = new Walker(this.structures, this.line, scenery.sets);
     this.cameras = new Cameras(this, $('view'));
     this.panel = new Panel(this);
     this.#begin();
@@ -323,6 +325,7 @@ class App {
     }
     this.rails.update(eye, this.still ? 40 : 3);
     this.structures.update(eye);
+    this.boards.update(this.fleet.plans, this.fleet.now, eye);
     this.signage.update(eye, this.renderer);
     const strung = this.catenary.update(eye, this.still ? 60 : 1);
     const built = this.scenery.update(eye) && strung;

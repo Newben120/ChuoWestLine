@@ -16,7 +16,7 @@ def mottled(k, spread=0.12):
     return lambda v: k * (1 - spread / 2 + spread * (0.5 + 0.5 * math.sin(v.x * 1.31 + v.y * 2.7 + v.z * 0.83) * math.sin(v.x * 0.37 - v.z * 0.61)))
 
 
-def ribs(p, a, b, lift, mat, pitch=0.2, depth=0.03, shade=None, top=None, wide=0.3, slope=0.2, plain=False, both=None):
+def ribs(p, a, b, lift, mat, pitch=0.2, depth=0.03, shade=None, top=None, wide=0.3, slope=0.2, plain=False, both=None, lift_b=None):
     """Sheet with ribs along `lift`, seen with a at the lower left and b at the lower right. top(t): share of `lift` reached at t = 0..1.
     wide, slope: parts of the pitch taken by the crest and by each flank. both: material of the other side."""
     a, b, lift = Vector(a), Vector(b), Vector(lift)
@@ -31,8 +31,9 @@ def ribs(p, a, b, lift, mat, pitch=0.2, depth=0.03, shade=None, top=None, wide=0
         for i in range(k):
             ts += [((i + u) / k, d) for u, d in ((0, 0), (low, 0), (low + slope, depth), (low + slope + wide, depth))]
         ts.append((1, 0))
+    end = Vector(lift_b) if lift_b is not None else lift                   # `lift` at b, when the sheet fans out along a curve
     low = [a + along * t + n * d for t, d in ts]
-    high = [a + along * t + n * d + lift * (top(t) if top else 1) for t, d in ts]
+    high = [a + along * t + n * d + lift.lerp(end, t) * (top(t) if top else 1) for t, d in ts]
     p.loft([low, high], mat, shade, closed=False)
     if both:
         p.loft([[q - n * 0.004 for q in reversed(low)], [q - n * 0.004 for q in reversed(high)]], both, shade, closed=False)

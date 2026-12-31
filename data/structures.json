@@ -2,6 +2,7 @@
  "note": "Blenderで作った橋や駅 (blender/sets) が受け持つ範囲。s は down に沿った距離 (m)。この範囲では仮の橋や仮のホームを描かない。openDeck はバラストのない橋で、枕木も橋の側で作る。",
  "sets": {
   "yada": { "name": "矢田川橋梁", "from": 4331.6, "to": 4505.8, "openDeck": [4331.6, 4505.8] },
-  "cutting": { "name": "千種〜大曽根の切通しと跨線橋", "from": 660.0, "to": 2720.0 }
+  "cutting": { "name": "千種〜大曽根の切通しと跨線橋", "from": 660.0, "to": 2720.0 },
+  "kasugai": { "name": "春日井駅", "station": "春日井" }
  }
 }

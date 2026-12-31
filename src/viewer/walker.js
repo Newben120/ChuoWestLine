@@ -1,13 +1,16 @@
 import { MathUtils, Vector3 } from 'three';
+import { left } from '../line/track.js';
 
 const EYE = 1.6, PACE = 1.5, HURRY = 4;
 const EDGE = 0.32, FENCE = 0.5;                       // how near the visitor gets to the edge over the track, and to walls
+const BODY = 0.27;                                    // half the width of a visitor
 
 /** The visitor on a platform. Nobody can leave it. */
 export class Walker {
-  /** @param {import('../line/structures.js').Structures} structures @param {Line} line */
-  constructor(structures, line) {
+  /** @param {import('../line/structures.js').Structures} structures @param {Line} line @param {{station?: string, blocks?: number[][]}[]} sets */
+  constructor(structures, line, sets = []) {
     Object.assign(this, { structures, line });
+    this.blocks = new Map(sets.filter((q) => q.station).map((q) => [q.station, q.blocks]));       // things in the way, [s0, s1, off0, off1] along the down track
     this.keys = new Set();
     this.stick = [0, 0];                              // right, ahead: -1..1
     this.look = { yaw: 0, pitch: 0, zoom: 1 };
@@ -57,9 +60,33 @@ export class Walker {
     this.look.yaw = Math.atan2(point.x - this.eye.x, point.z - this.eye.z);
   }
 
+  /** Moves a wished place out of columns, benches, machines and stairs. @param {number[]} to (x, z) */
+  #round(to) {
+    const { main } = this.line;
+    const blocks = this.blocks.get(this.place.station);
+    if (!blocks) return to;
+    const q = main.nearest(to[0], to[1], this.s - 30, this.s + 30);
+    let { s } = q;
+    const c = main.at(s), [lx, lz] = left(c);
+    let off = (to[0] - c.x) * lx + (to[1] - c.z) * lz;
+    let moved = false;
+    for (let k = 0; k < 3; k++) for (const [s0, s1, o0, o1] of blocks) {
+      const w = [s - s0 + BODY, s1 + BODY - s, off - o0 + BODY, o1 + BODY - off];
+      const least = Math.min(...w);
+      if (least <= 0) continue;
+      moved = true;
+      if (least === w[0]) s = s0 - BODY; else if (least === w[1]) s = s1 + BODY; else if (least === w[2]) off = o0 - BODY; else off = o1 + BODY;
+    }
+    if (!moved) return to;
+    if (blocks.some(([s0, s1, o0, o1]) => s > s0 - BODY + 0.01 && s < s1 + BODY - 0.01 && off > o0 - BODY + 0.01 && off < o1 + BODY - 0.01)) return [this.eye.x, this.eye.z];
+    const e = main.at(s), [mx, mz] = left(e);
+    return [e.x + mx * off, e.z + mz * off];
+  }
+
   /** Keeps the visitor on the platform. @param {number[] | null} to wished place (x, z) */
   #settle(to) {
     const { p } = this.place;
+    if (to) to = this.#round(to);
     if (to) this.s = MathUtils.clamp(this.line.main.nearest(to[0], to[1], this.s - 30, this.s + 30).s, p.use[0] + FENCE, p.use[1] - FENCE);
     const [a, b] = this.structures.edge(p, this.s);
     const dx = b[0] - a[0], dz = b[2] - a[2], w = Math.hypot(dx, dz);

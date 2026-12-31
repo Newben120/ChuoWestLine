@@ -24,12 +24,12 @@ from mathutils import Matrix, Vector
 from . import kit, line
 
 CELL = 50.0
-FINISH = ('matte', 'satin', 'metal', 'glass', 'glow', 'picture', 'picture_cut')
+FINISH = ('matte', 'satin', 'metal', 'glass', 'glow', 'picture', 'picture_cut', 'floor')
 FOLDER = os.path.join(kit.ROOT, 'build', 'sets')
 
 
 def finish_of(name):
-    if name in ('glass', 'picture', 'picture_cut'):
+    if name in ('glass', 'picture', 'picture_cut', 'floor'):
         return name
     if name.startswith('glow'):
         return 'glow'
@@ -37,7 +37,7 @@ def finish_of(name):
     return 'metal' if metal > 0.4 else 'matte' if rough > 0.72 else 'satin'
 
 
-GRAIN = {'matte': 1.0, 'satin': 0.45, 'metal': 0.3}
+GRAIN = {'matte': 1.0, 'satin': 0.45, 'metal': 0.3, 'picture': 1.0, 'picture_cut': 1.0}
 
 
 class Set:
@@ -168,6 +168,8 @@ def occlusion(objects, reach, samples=24, floor=0.42):
             for i in range(len(me.vertices)):
                 k = floor + (1 - floor) * a.data[i].color[0]
                 q = c.data[i].color
+                if q[3] < 1.0:                                            # a drawn surface: its colour is a code
+                    continue
                 c.data[i].color = (q[0] * k, q[1] * k, q[2] * k, q[3])
             me.color_attributes.remove(a)
             me.color_attributes.active_color = me.color_attributes['Color']

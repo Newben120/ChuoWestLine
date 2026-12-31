@@ -119,6 +119,10 @@ MATS = {
     'glow_green': ((0.05, 1.0, 0.45), 0.0, 0.5),
     'glow_red': ((1.0, 0.05, 0.03), 0.0, 0.5),
     'glow_orange': ((1.0, 0.42, 0.05), 0.0, 0.5),
+    'line_white': ((0.60, 0.59, 0.56), 0.0, 0.85),          # lines on the platform
+    'seat_brown': ((0.17, 0.088, 0.055), 0.0, 0.5),
+    'roof_dark': ((0.16, 0.165, 0.17), 0.2, 0.55),
+    'floor': ((1.0, 1.0, 1.0), 0.0, 0.9),                   # drawn by the page: platforms, tactile blocks, walls
     'picture': ((1.0, 1.0, 1.0), 0.0, 0.45),                # wears the image of the set
     'picture_cut': ((1.0, 1.0, 1.0), 0.0, 0.8),             # the same with holes
 }
@@ -255,6 +259,19 @@ class Part:
             place = dict(zip(vs, [(u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0), (u0, 1 - v0)]))
             for l in f.loops:
                 l[self.uv].uv = place[l.vert]
+        return self
+
+    def drawn(self, corners, code):
+        """Piece whose surface the page draws by itself (src/line/floor.js). corners: [(point, (u, v))] counter-clockwise, u and v in metres; code: four numbers for the drawing."""
+        if 'floor' not in self.slots:
+            self.slots.append('floor')
+        vs = [self.bm.verts.new(Vector(c)) for c, _ in corners]
+        for v in vs:
+            v[self.shade] = (code[0], code[1], code[2], code[3] * 0.5 + 0.25)
+        f = self.bm.faces.new(vs)
+        f.material_index, f.smooth = self.slots.index('floor'), False
+        for l, (_, uv) in zip(f.loops, corners):
+            l[self.uv].uv = (uv[0], 1 - uv[1])
         return self
 
     def copy(self, other, matrix):

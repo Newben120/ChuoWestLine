@@ -1,7 +1,7 @@
 // Shrinks build/sets/*.glb (blender/sets) for the page and writes public/sets with a list of them.
 // usage: node tools/pack_sets.mjs [name ...]
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { NodeIO } from '@gltf-transform/core';
+import { NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
@@ -15,9 +15,9 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 for (const name of names) {
   const doc = await io.read(`${FROM}/${name}.glb`);
   for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
-    if (!p.getMaterial()?.getName().startsWith('=picture')) p.setAttribute('TEXCOORD_0', null);         // only pictures need places on the image
+    if (!/^=(picture|floor)/.test(p.getMaterial()?.getName())) p.setAttribute('TEXCOORD_0', null);         // only pictures and drawn floors need places
   }
-  await doc.transform(weld(), dedup(), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeNormal: 8, quantizeTexcoord: 14, quantizeColor: 8 }));
+  await doc.transform(weld(), dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }), prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeNormal: 8, quantizeTexcoord: 14, quantizeColor: 8 }));
   await io.write(`${TO}/${name}.glb`, doc);
   const info = JSON.parse(readFileSync(`${FROM}/${name}.json`));
   if (info.picture) copyFileSync(`${FROM}/${name}.webp`, `${TO}/${name}.webp`);

@@ -514,11 +514,13 @@ class Station:
                 for i in range(n):
                     z = (i - (n - 1) / 2) * 0.56
                     if level == 0:                                         # one shell: seat, bend, back
-                        sect = [(0.02, 0.80), (0.0, 0.70), (0.015, 0.55), (-0.02, 0.43), (-0.09, 0.40), (-0.25, 0.405), (-0.40, 0.43), (-0.44, 0.415)]
+                        sect = [(0.021, 0.805, 0.60), (0.017, 0.79, 0.80), (0.008, 0.75, 0.95), (0.0, 0.68, 1), (0.015, 0.55, 1), (-0.02, 0.43, 0.97), (-0.09, 0.40, 0.97), (-0.25, 0.405, 1),
+                                (-0.37, 0.424, 1), (-0.42, 0.424, 0.94), (-0.445, 0.412, 0.78)]      # x, height, width: round at its corners
                         rings = []
-                        for x, y in sect:
+                        for x, y, w in sect:
                             x -= 0.08
-                            rings.append([M @ Vector((x + (0.03 if abs(k) == 1 else 0) * -1, y + (0.022 if abs(k) == 1 and y < 0.5 else 0), z + k * 0.235)) for k in (-1, -0.6, 0, 0.6, 1)])
+                            bend = lambda k: max(0, abs(k) - 0.5) / 0.5
+                            rings.append([M @ Vector((x - 0.028 * bend(k) ** 2, y + (0.02 * bend(k) ** 2 if y < 0.5 else 0), z + k * w * 0.235)) for k in (-1, -0.8, -0.5, 0, 0.5, 0.8, 1)])
                         p.loft(rings, tone_, 0.75, closed=False)               # from behind and below, then the side one sits on
                         p.loft([[v + (M.to_3x3() @ Vector((-0.012, 0.012, 0))) for v in reversed(r)] for r in rings], tone_, closed=False)
                     else:

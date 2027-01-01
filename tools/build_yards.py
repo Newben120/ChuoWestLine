@@ -37,8 +37,8 @@ def clean(rings):
     return p if p.is_valid else p.buffer(0)
 
 
-def crossings(route):
-    """The ways over the level crossings, kept free."""
+def beside(route):
+    """Places given as metres along the down track and to its left."""
     d = next(t for t in route['tracks'] if t['id'] == 'down')
     x, z = np.array(d['x']), np.array(d['z'])
     at = np.arange(len(x)) * d['length'] / (len(x) - 1)
@@ -48,7 +48,14 @@ def crossings(route):
         px, pz, dx, dz = (np.interp(s, at, v) for v in (x, z, tx, tz))
         l = math.hypot(dx, dz)
         return px + dz / l * off, pz - dx / l * off
-    out = []
+    return point
+
+
+def crossings(route):
+    """The ways over the level crossings, and the viaducts that leave the railway: kept free."""
+    point = beside(route)
+    out = [LineString([point(*p) for p in q['course']]).buffer(q['half'] + 1.5, cap_style=2)
+           for q in json.load(open(os.path.join(HERE, '..', 'data', 'structures.json')))['sets'].values() if 'course' in q]
     for c in json.load(open(os.path.join(HERE, '..', 'data', 'crossings.json')))['list']:
         half, (a, b) = c['width'] / 2 + 1.3, (c['ends'][0] + 7, c['ends'][1] - 7)
         out.append(Polygon([point(c['s'] + c['skew'] * o + q, o) for o, q in ((a, -half), (b, -half), (b, half), (a, half))]))
@@ -56,7 +63,7 @@ def crossings(route):
 
 
 def prepare():
-    global plots, plottree, roads, roadtree, houses, housetree, tracks, view, lanes
+    global plots, plottree, roads, roadtree, houses, housetree, tracks, view, lanes, hedges
     town = pickle.load(open(os.path.join(CACHE, 'plateau', 'town.pkl'), 'rb'))
     route = json.load(open(os.path.join(HERE, '..', 'data', 'route.json')))
     tracks = cKDTree(np.concatenate([np.stack([t['x'], t['z']], 1) for t in route['tracks']]))
@@ -64,6 +71,8 @@ def prepare():
     plots = [(c, clean(r)) for c, r in town['luse'] if c != '215' and near(r, 700)]
     roads = [clean(r) for _, r in town['tran'] if near(r, 700)]
     houses = [clean([b['ring']]) for b in town['bldg'] if near([b['ring']], 700)] + crossings(route)
+    point = beside(route)
+    hedges = [(high, LineString([point(*p) for p in way])) for high, way in json.load(open(os.path.join(HERE, '..', 'data', 'depot.json')))['hedges']]
     plottree, roadtree, housetree = STRtree([p for _, p in plots]), STRtree(roads), STRtree(houses)
     view = Ortho(os.path.join(CACHE, 'ortho'), 0, 0, 0, 0)
     # middle lines of the roads, joined over the edges of the map tiles
@@ -371,9 +380,19 @@ def lines(cell, area):
     return out
 
 
+def by_hand(cell):
+    """Hedges beside the line, in lengths of 4 m."""
+    out = []
+    for high, way in hedges:
+        n = max(1, round(way.length / 4))
+        p = [way.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)]
+        out += [(*a, *b, HEDGE, round(high * 10)) for a, b in zip(p, p[1:]) if (int(a[0] // CHUNK), int(a[1] // CHUNK)) == cell]
+    return out
+
+
 def square(cell):
     area = box(cell[0] * CHUNK, cell[1] * CHUNK, (cell[0] + 1) * CHUNK, (cell[1] + 1) * CHUNK)
-    return cell, walls(cell, area), trees(cell, area), cars(cell, area), lines(cell, area)
+    return cell, walls(cell, area) + by_hand(cell), trees(cell, area), cars(cell, area), lines(cell, area)
 
 
 def main():

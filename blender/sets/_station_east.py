@@ -1,4 +1,4 @@
-"""Shared by the sets from Kasugai to Kozoji: sheets with ribs, windows, trusses, fences, hedges."""
+"""Shared by the sets from Kasugai to Kozoji: sheets with ribs, windows, trusses, fences."""
 import math
 import random
 
@@ -134,20 +134,6 @@ def blob(p, centre, size, mat='leaf', rows=6, sides=10, seed=0, rough=0.16):
         rings.append(ring)
     top = c.y + size[1]
     p.loft(rings, mat, lambda v: (lambda k: (k * (0.9 + 0.5 * tone(round(v.x, 1), round(v.z, 1))), k * (0.95 + 0.25 * tone(round(v.z, 1), round(v.y, 1))), k))(0.55 + 0.75 * max(0, 1 - (top - v.y) / (2 * size[1]))), caps=False)
-
-
-def hedge(st, level, a, b, off, up, wide=1.4, high=1.4, seed=0):
-    """Row of shrubs from a to b. off, up: numbers or functions of s."""
-    o = off if callable(off) else lambda s: off
-    u = up if callable(up) else lambda s: up
-    step = (0.62, 1.5, 6.0)[level] * max(1.0, high)
-    n = max(1, round((b - a) / step))
-    for i in range(n):
-        s = a + (b - a) * (i + 0.5) / n
-        q = tone(seed, i, 1)
-        h = high * (0.86 + 0.28 * q)
-        c = st.point(s, o(s) + (q - 0.5) * 0.25 * wide, u(s) + h * 0.47)
-        blob(st.part(level, s), c, (wide / 2 * (0.95 + 0.2 * q), h * 0.55, max(step * 0.78, wide * 0.5)), rows=(7, 5, 3)[level], sides=(11, 7, 5)[level], seed=seed * 1000 + i, rough=(0.2, 0.14, 0.08)[level])
 
 
 def gable(st, level, s0, s1, off0, off1, base, eave, ridge, wall, roof, along=True, over=0.35, pitch=0.25, wshade=None, rshade=None, thin=0.06):

@@ -6,7 +6,7 @@ from mathutils import Matrix, Vector
 
 from lib.atlas import Atlas, box, text
 from lib.sets import Set
-from sets._station_east import UP, flat, gable, hedge, ibeam, ribs, slab, tone, truss, window
+from sets._station_east import UP, flat, gable, ibeam, ribs, slab, tone, truss, window
 from sets.lineside_kit import Land, fence, rain, report, smooth, swept, tufts
 
 LEVELS = (0, 1, 2)
@@ -71,13 +71,10 @@ def edges(st, land):
                 st.part(0, q).rod(st.point(q, along(WALL, q) - 0.05, top(q) - 0.95), st.point(q, along(WALL, q) + 0.3, top(q) - 0.9), 0.045, 'concrete_dark', 7)
     tufts(st, 0, a, b, lambda s: (along(WALL, s) + 0.75, top(s) - 0.06), each=0.5, high=0.5, seed=3)
     tufts(st, 0, a, b, lambda s: (along(WALL, s) - 0.3, land.at(s, along(WALL, s) - 0.6)), each=1.1, high=0.4, seed=4)
-    # low wall with a hedge before the southern shed
+    # low wall before the southern shed
     a, b = BANK[0][0], BANK[-1][0]
     rise = lambda s: land.at(s, along(BANK, s) + 1.5) + 0.12
     swept(st, LEVELS, a, b, lambda s: (lambda o, t: [(o + 0.3, t - 0.3), (o + 0.28, t), (o + 0.05, t), (o, -1.0)])(along(BANK, s), rise(s)), 'concrete', step=4.0, shade=lambda s, i: stain(s, (0, 0, 0.1, 1)[i]) if i > 1 else 1.0)
-    for level in LEVELS:
-        hedge(st, level, a + 6, b - 14, lambda s: along(BANK, s) + 1.05, rise, 1.15, 0.95, seed=31)
-        hedge(st, level, 13446, 13588, 18.4, lambda s: land.at(s, 18.4), 1.7, 1.5, seed=32)
     # white guard rail of the road inside
     for level in (0, 1):
         fence(st, level, lambda s: (21.3, land.at(s, 21.3)), 13442, 13590, 0.75, 'paint_white', 'paint_white', 3.0, 1)

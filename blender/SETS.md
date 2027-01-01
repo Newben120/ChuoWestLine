@@ -45,7 +45,8 @@ PORT=41xx node tools/check/shot.cjs '[{"out":"/絶対パス/a.png","q":"t=13:27:
 ## 決まり
 - 根拠は写真と資料。推定で作った所はコメントではなくノート (担当の notes) の「推定で作った所」に書く。
 - ホームと車内と前面展望から見えない所は作らない。
-- 手本: `blender/sets/yada.py` (矢田川橋梁)。
+- 手本: `blender/sets/yada.py` (矢田川橋梁)。高架は `viaduct_kit.py` (壁、床、柱、桁、使わない床)。
+- 線路を離れて進む道や線は、`data/structures.json` の `course` を自分の「線路」にしてセットを作る (`meinikan.py`、`overpasses.py`、`ozone_viaduct.py`)。遠い端の level 0/1 は省く。
 
 ## 駅の道具 (`blender/sets/_station.py`)
 - `Station(名前, 駅名, s0, s1, 番線, runs=)` を作り、`S.platform('1-2')` でホームの縁を得る。`S.floor`、`S.canopy`、`S.pit` (下りる階段)、`S.climb` と `S.housing` (上る階段と囲い)、`S.lift`、`S.board`、`S.name_hang`、`S.bench`、`S.machine`、`S.doors` (乗車位置) などを並べ、最後に `S.save()`。

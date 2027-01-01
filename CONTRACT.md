@@ -60,7 +60,7 @@
 | `data/catenary.json` | 架線柱と門形。`stands` はホームの上に立つ柱、`yards` は車両区の構内だけの柱と梁 (各行: s、右の柱の横位置、左の柱の横位置、線路の高さ、1なら右が鉄骨の柱) | 手で書く |
 | `data/crossings.json` | 踏切。`list` は手で書く。`made` は `blender/build.py crossings` と `blender/build_sets.py crossings` が書く。動きは `src/train/crossings.js` | 手で書く |
 | `data/depot.json` | 車両区に留まっている列車。`units` は代用の編成、`trains` は線路と西の端の s | 手で書く |
-| `data/structures.json` | 駅や橋のセットの一覧 (`sets`) と、街から外す建物の id (`ownBuildings`)。`station` を書くと仮のホームが消える。`from`/`to`、`openDeck`、`slabTrack` | 手で書く |
+| `data/structures.json` | 駅や橋のセットの一覧 (`sets`) と、街から外す建物の id (`ownBuildings`)。`station` を書くと仮のホームが消える。`from`/`to`、`openDeck`、`slabTrack`、`course`/`half` (線路を離れる高架や道) | 手で書く |
 | `public/sets/` | 駅、橋、線路際の物 | `blender/build_sets.py` → `tools/pack_sets.mjs` (`blender/SETS.md`) |
 | `public/world/` | 地面、地面の絵、建物、遠くの山 | `tools/build_terrain.py` |
 

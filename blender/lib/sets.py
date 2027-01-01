@@ -40,6 +40,12 @@ def finish_of(name):
 GRAIN = {'matte': 1.0, 'satin': 0.45, 'metal': 0.3, 'picture': 1.0, 'picture_cut': 1.0}
 
 
+def course(name):
+    """[(s, off)] of a road or a line that leaves the railway, from data/structures.json."""
+    with open(os.path.join(kit.ROOT, 'data', 'structures.json')) as f:
+        return [tuple(p) for p in json.load(f)['sets'][name]['course']]
+
+
 class Set:
     def __init__(self, name, s0, s1, tracks=None, cell=CELL):
         self.name, self.s0, self.s1, self.cell = name, s0, s1, cell

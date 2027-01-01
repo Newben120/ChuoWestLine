@@ -6,12 +6,12 @@ import numpy as np
 from mathutils import Vector
 
 from lib import line
-from lib.sets import Set
+from lib.sets import Set, course
 from sets.lineside_kit import Land, rain, report, swept
 
 LEVELS = (0, 1, 2)
 # the middle of the road, (s, off) of the down track, from the map of GSI
-MAP = [(7790, -610), (7761, -453.2), (7662, -360), (7646, -297), (7641.5, -246), (7647, -168.4), (7652, -120.1), (7657, -7.5), (7661, 90), (7666, 187.6), (7668, 324.3), (7669, 396.3), (7670, 560)]
+MAP = course('meinikan')
 CLEAR = 6.45                                                            # underside of the girders above the rails
 DEEP = 2.5
 OUT, GAP = 10.35, 0.35                                                  # edges of the decks from the middle of the road

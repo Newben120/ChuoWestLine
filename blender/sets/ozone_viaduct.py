@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Vector
 
 from lib import kit, line
-from lib.sets import Set
+from lib.sets import Set, course
 from sets._station_east import flat, gable, ibeam, truss
 from sets.lineside_kit import Land, rain, report, smooth, swept
 from sets.viaduct_kit import WALL, bank_end, bare, deck, frames, girders, rect, wall
@@ -115,9 +115,7 @@ def frame(st, land, up):
 # ---- Meitetsu Seto line -----------------------------------------------------------------------------------------------
 
 # middle of its two tracks, as (s, off) of the JR down track; half the distance between them
-MAP = [(2955, 335), (2958, 317.8), (2962, 284.8), (2967, 264.4), (2978, 229.9), (2989, 205.9), (3001, 185.2), (3015, 163.5), (3045, 127.7), (3072, 102.1), (3112, 77), (3139, 63.5), (3166, 53), (3200, 44.0), (3229, 38.8),
-       (3263, 33.6), (3300, 27.7), (3331, 22.7), (3364, 18.0), (3400, 13.2), (3430, 10.9), (3464, 9.9), (3526, 9.3), (3561, 9.3), (3628, 9.2), (3687, 9.0), (3750, 9.0), (3784, 7.4), (3821, 2.0), (3833, -0.8), (3853, -6.0),
-       (3874, -12.6), (3899, -23.0), (3926, -36.5), (3943, -46.5), (3967, -62.4), (3986, -77.4), (4010, -99), (4030, -121.3), (4042, -137.9), (4055, -158.1), (4063, -175.7), (4138, -364)]
+MAP = course('seto')
 HALF = [(3100, 1.95), (3166, 4.8), (3200, 6.0), (3263, 6.3), (3331, 6.7), (3364, 6.0), (3400, 4.2), (3430, 2.75), (3464, 1.95)]
 LEVEL = [(2955, 0.0), (3430, 0.0), (3590, 0.5), (3620, 1.1), (3780, 6.2), (3808, 6.95)]      # its rails above 14.5 m; then with the frame
 SETO_SPANS = [(3232, 3254), (3394, 3430), (3488, 3507), (3571, 3589), (3673, 3688), (3758, 3775)]
@@ -171,7 +169,7 @@ def seto():
         for l, r in sides:
             deck(st, LEVELS, u, v, l, r, trough=(l is left, r is right), seed=7)
     for level in LEVELS:                                                 # on the frame: a ledge that lifts it over the slab
-        swept(st, level, F0, F1, lambda s: [(left(s), -0.79), (right(s), -0.79)], 'ballast_old', 4.0, 0.95)
+        swept(st, level, F0, F1, lambda s: [(left(s), -0.79), (right(s), -0.79)], 'ballast_old', 4.0, 0.75)
     spans = [(here(a), here(b), 1.6) for a, b in SETO_SPANS] + [(here(3874) + 1, here(3874) + 21, 1.8), (here(3944), here(3966), 1.7)]
     from sets.viaducts import blocks
     for u, v, deep in spans:
@@ -202,7 +200,7 @@ def rails(st, way, half):
         for g in (1, -1):
             c = lambda t: g * half(t)
             if level < 2:
-                swept(st, level, 0, way.length, lambda t: [(c(t) + 2.5, -0.74), (c(t) + 1.4, -0.24), (c(t) - 1.4, -0.24), (c(t) - 2.5, -0.74)], 'ballast_old', 5.0, lambda s, i: 1.12 + 0.1 * math.sin(s * 1.3 + i))
+                swept(st, level, 0, way.length, lambda t: [(c(t) + 2.5, -0.74), (c(t) + 1.4, -0.24), (c(t) - 1.4, -0.24), (c(t) - 2.5, -0.74)], 'ballast_old', 5.0, lambda s, i: 0.86 + 0.1 * math.sin(s * 1.3 + i))
             for r in (0.56, -0.56):
                 if level < 2:
                     swept(st, level, 0, way.length, lambda t: [(c(t) + r + 0.033, -0.17), (c(t) + r + 0.033, 0), (c(t) + r - 0.033, 0), (c(t) + r - 0.033, -0.17)], 'rust', 5.0, 1.0)

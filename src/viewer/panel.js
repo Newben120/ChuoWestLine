@@ -102,14 +102,15 @@ export class Panel {
   #teach() {
     $('hint').textContent = '座席をタップで座る・奥の扉をタップで隣の車両へ';
     $('hint').classList.remove('done');
-    setTimeout(() => $('hint').classList.add('done'), 6000);
+    this.told = setTimeout(() => $('hint').classList.add('done'), 6000);
   }
 
   /** @param {string} line said once at the foot of the view */
   tell(line) {
     $('hint').textContent = line;
     $('hint').classList.remove('done');
-    setTimeout(() => $('hint').classList.add('done'), 8000);
+    clearTimeout(this.told);
+    this.told = setTimeout(() => $('hint').classList.add('done'), 8000);
   }
 
   #where(s) {

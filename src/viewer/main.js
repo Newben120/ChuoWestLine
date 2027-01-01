@@ -540,6 +540,7 @@ class App {
     this.panel.update();
     if (moved && !covered && !this.still && !this.settled) this.gate.close();
     if (this.gate.on && this.gate.tick([this.rails, this.catenary, this.scenery, this.town, this.yards, this.ground].reduce((s, o) => s + o.left, ready ? 0 : 1), this.settled && ready)) return;
+    if (this.word) { this.panel.tell(this.word); this.word = null; }         // once the cover is off
     if (this.still && !(this.settled && ready)) return;                      // pictures for checks: only the finished one
     this.renderer.render(this.scene, this.camera);
     this.drawn = (this.drawn ?? 0) + 1;
@@ -612,7 +613,11 @@ class App {
   #heard(type, detail, service) {
     if (type === 'door:signal') this.#door(detail, service);
     if (type === 'follow' && this.service === detail.from) this.service = service;
-    if (type === 'left' && this.service === service) this.#leave();
+    if (type === 'left' && this.service === service) {
+      const ended = service.phase !== 'running', inside = this.cameras.id !== 'walk';
+      this.#leave();
+      if (inside) this.word = `${ended ? 'この列車はここまでです' : 'この先の線路はまだ作っていません'}。${this.walker.place.station}駅のホームに移りました`;
+    }
     if (type === 'buzzer') {
       const { eye, room } = this.cameras;
       const cab = service.dir > 0 ? service.consist.cars[0] : service.consist.cars.at(-1);

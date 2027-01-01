@@ -263,24 +263,26 @@ class Station:
                         A, B = prof(a + 0.001), prof(b - 0.001)
                         clear = tops and any(t0 <= (a + b) / 2 <= t1 for t0, t1 in tops)
                         for (oa, ha), (ob, hb), (oc, hc), (od, hd) in zip(A, A[1:], B, B[1:]):
+                            if oa > ob:                                      # the sheets look up when one goes from the right to the left
+                                oa, ha, ob, hb, oc, hc, od, hd = ob, hb, oa, ha, od, hd, oc, hc
                             q0, q1 = st.point(a, oa, ha + thick), st.point(b, oc, hc + thick)      # outer line, along the track
                             lift = st.point(a, ob, hb + thick) - q0
                             pitch, depth = {'folded': (0.5, 0.15), 'slate': (0, 0), 'flat': (0.45, 0.025)}[cover]
                             top_mat, low_mat = ('membrane', 'membrane') if clear else (mat, under)
                             if clear and cover == 'slate':
                                 flat(p, [q0, q1, st.point(b, od, hd + thick), st.point(a, ob, hb + thick)], 'membrane')
-                                flat(p, [q1 - UP * 0.02, q0 - UP * 0.02, st.point(a, ob, hb + thick - 0.02), st.point(b, od, hd + thick - 0.02)], 'membrane')
+                                flat(p, [q0 - UP * 0.02, st.point(a, ob, hb + thick - 0.02), st.point(b, od, hd + thick - 0.02), q1 - UP * 0.02], 'membrane')
                             elif cover == 'slate':                           # the waves are drawn (src/line/floor.js)
                                 c, d_ = st.point(b, od, hd + thick), st.point(a, ob, hb + thick)
                                 w, x0, x1 = lift.length, a - s0, b - s0
-                                p.drawn([(d_, (x0, w)), (c, (x1, w)), (q1, (x1, 0)), (q0, (x0, 0))], (SLATES / 10, 0, 0.5, 0))
+                                p.drawn([(q0, (x0, 0)), (q1, (x1, 0)), (c, (x1, w)), (d_, (x0, w))], (SLATES / 10, 0, 0.5, 0))
                                 g = UP * 0.02
-                                p.drawn([(c - g, (x1, w)), (d_ - g, (x0, w)), (q0 - g, (x0, 0)), (q1 - g, (x1, 0))], (SLATES_BELOW / 10, 0, 0.5, 0))
+                                p.drawn([(q0 - g, (x0, 0)), (d_ - g, (x0, w)), (c - g, (x1, w)), (q1 - g, (x1, 0))], (SLATES_BELOW / 10, 0, 0.5, 0))
                             elif level == 0 or (level == 1 and cover == 'folded'):
                                 ribs(p, q0, q1, lift, top_mat, pitch if level == 0 else 1.0, depth, wide=0.28, slope=0.14, both=low_mat, lift_b=st.point(b, od, hd + thick) - q1)
                             else:
                                 flat(p, [q0, q1, st.point(b, od, hd + thick), st.point(a, ob, hb + thick)], top_mat)
-                                flat(p, [q1 - UP * 0.02, q0 - UP * 0.02, st.point(a, ob, hb + thick - 0.02), st.point(b, od, hd + thick - 0.02)], low_mat, 0.8)
+                                flat(p, [q0 - UP * 0.02, st.point(a, ob, hb + thick - 0.02), st.point(b, od, hd + thick - 0.02), q1 - UP * 0.02], low_mat, 0.8)
             for level in LEVELS:                                           # edge boards and what runs along
                 if fascia:
                     for k in (0, -1):
@@ -517,8 +519,8 @@ class Station:
                         for x, y in sect:
                             x -= 0.08
                             rings.append([M @ Vector((x + (0.03 if abs(k) == 1 else 0) * -1, y + (0.022 if abs(k) == 1 and y < 0.5 else 0), z + k * 0.235)) for k in (-1, -0.6, 0, 0.6, 1)])
-                        p.loft(rings, tone_, closed=False)
-                        p.loft([[v - (M.to_3x3() @ Vector((-0.012, 0.012, 0))) for v in reversed(r)] for r in rings], tone_, 0.75, closed=False)
+                        p.loft(rings, tone_, 0.75, closed=False)               # from behind and below, then the side one sits on
+                        p.loft([[v + (M.to_3x3() @ Vector((-0.012, 0.012, 0))) for v in reversed(r)] for r in rings], tone_, closed=False)
                     else:
                         p.box((-0.32, 0.42, z), (0.42, 0.03, 0.47), tone_, matrix=M)
                         p.box((-0.08, 0.62, z), (0.03, 0.36, 0.47), tone_, matrix=M)

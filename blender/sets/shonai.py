@@ -44,7 +44,7 @@ def girder(st, level, a, b, off, wide, sides, seed):
     web = n if level == 0 else n // 3
     ys = [FOOT, -0.9, -0.2, 0.5, TOP] if level == 0 else [FOOT, TOP]
     for x in (1, -1):                                                    # two faces, so that stains can differ
-        rings = [[M @ Vector((x * 0.012, y, -long / 2 + long * i / web)) for y in (ys if x < 0 else ys[::-1])] for i in range(web + 1)]
+        rings = [[M @ Vector((x * 0.012, y, -long / 2 + long * i / web)) for y in (ys if x > 0 else ys[::-1])] for i in range(web + 1)]
         p.loft(rings, 'steel_white', shade=k, closed=False)
     for y, w, t in ((TOP + 0.02, wide, 0.045), (TOP - 0.03, wide * 0.8, 0.03), (FOOT, wide, 0.05)):
         if level and t == 0.03:

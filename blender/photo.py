@@ -367,7 +367,7 @@ def main():
     c.use_denoising, c.denoiser, c.denoising_input_passes = True, 'OPENIMAGEDENOISE', 'RGB_ALBEDO_NORMAL'
     c.debug_use_compact_bvh = True                                                     # millions of shapes have to fit in the memory
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 6, 3, 3, 4, 96
-    c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6, False, False
+    c.sample_clamp_direct, c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 2.5, 6, False, False   # thin bright edges would break up into dots
     s.render.image_settings.file_format, s.render.image_settings.color_depth = 'OPEN_EXR', '32'
     s.render.filepath = os.path.join(folder, 'light.exr')
     if flags.get('save'):
@@ -411,7 +411,7 @@ def exposure(a):
     weigh = np.exp(-(x * x + y * y) * 0.9)
     mean = (light * weigh).sum() / weigh.sum()
     bright = np.percentile(light[::4, ::4], 88)                                          # what lies in the sun keeps its marks, even from inside a dark cab
-    gain = float(flags.get('exposure', 0)) + min(np.clip((math.log2(0.3) - mean) * 0.75, -0.6, 1.9), max(math.log2(0.78) - bright, -0.6) + 0.5)
+    gain = float(flags.get('exposure', 0)) + min(np.clip((math.log2(0.3) - mean) * 0.75, -0.6, 2.6), max(math.log2(0.78) - bright, -0.6) + 0.5)
     r = WIDE // 14                                                                     # large parts, kept apart at their edges
     m, v = blur(light, r), blur(light * light, r)
     v = np.maximum(v - m * m, 0)

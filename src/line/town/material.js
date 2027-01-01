@@ -209,6 +209,8 @@ export function leafMaterial(map, side) {
     sways(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <map_fragment>', LEAF)
+      // the tint that tells one crown from the next is not for its trunk, which is a greyish brown
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (vMapUv.x < 0.0) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.3) * vec3(1.5, 1.35, 1.17);')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;\nfloat faceDirection = 1.0;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vMapUv.x < 0.0 ? 0.95 : 0.52;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>

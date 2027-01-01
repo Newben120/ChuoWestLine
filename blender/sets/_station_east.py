@@ -36,7 +36,7 @@ def ribs(p, a, b, lift, mat, pitch=0.2, depth=0.03, shade=None, top=None, wide=0
     high = [a + along * t + n * d + lift.lerp(end, t) * (top(t) if top else 1) for t, d in ts]
     p.loft([low, high], mat, shade, closed=False)
     if both:
-        p.loft([[q - n * 0.004 for q in reversed(low)], [q - n * 0.004 for q in reversed(high)]], both, shade, closed=False)
+        p.loft([[q - n * 0.012 for q in reversed(low)], [q - n * 0.012 for q in reversed(high)]], both, shade, closed=False)
 
 
 def flat(p, corners, mat, shade=None, both=False):

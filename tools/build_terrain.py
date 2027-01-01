@@ -46,7 +46,7 @@ def world(x, y, extent, p):
 bed, everything = [], []
 for t in route['tracks']:
     p = np.stack([t['x'], t['y'], t['z']], 1)
-    s = np.linspace(0, t['length'], len(p))
+    s = np.linspace(t.get('start', 0), t['length'], len(p))
     every = max(1, int(round(4 / (s[1] - s[0]))))
     on = np.ones(len(p), bool)
     for a, b in t['bridges']:

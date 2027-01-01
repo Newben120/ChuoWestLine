@@ -21,15 +21,15 @@ def _curve(a, i, f):
 
 class Track:
     def __init__(self, d):
-        self.id, self.length, self.kind, self.bridges = d['id'], d['length'], d['kind'], d['bridges']
+        self.id, self.start, self.length, self.kind, self.bridges = d['id'], d.get('start', 0), d['length'], d['kind'], d['bridges']
         self.x, self.y, self.z = d['x'], d['y'], d['z']
         self.n = len(self.x)
-        self.step = self.length / (self.n - 1)
+        self.step = (self.length - self.start) / (self.n - 1)
         self.xz = np.stack([self.x, self.z], 1)
 
     def at(self, s):
         """((x, y, z), (tx, tz)): place and level direction toward the end of the track."""
-        u = min(max(s / self.step, 0), self.n - 1)
+        u = min(max((s - self.start) / self.step, 0), self.n - 1)
         i = min(int(u), self.n - 2)
         f = u - i
         (x, dx), (y, _), (z, dz) = _curve(self.x, i, f), _curve(self.y, i, f), _curve(self.z, i, f)
@@ -44,10 +44,10 @@ class Track:
     def nearest(self, x, z):
         """(s, distance)"""
         k = int(np.argmin(((self.xz - (x, z)) ** 2).sum(1)))
-        s = k * self.step
+        s = self.start + k * self.step
         for _ in range(3):
             (px, _, pz), (tx, tz) = self.at(s)
-            s = min(max(s + (x - px) * tx + (z - pz) * tz, 0), self.length)
+            s = min(max(s + (x - px) * tx + (z - pz) * tz, self.start), self.length)
         (px, _, pz), _ = self.at(s)
         return s, math.hypot(px - x, pz - z)
 

@@ -27,11 +27,11 @@ def plane(x, y, extent, p):
     return geo.en(*geo.ll((x + p[0] / extent) / Z, (y + p[1] / extent) / Z))
 
 
-def read_segments(folder):
+def read_segments(folder, rows=lambda y: y <= SOUTH):
     segs = []
     for x, y, t in tiles(folder):
         v = t.get('RailTrCL')
-        if not v or x > EAST or y > SOUTH:
+        if not v or x > EAST or not rows(y):
             continue
         frame = box(0, 0, v['extent'], v['extent'])
         for q in v['features']:
@@ -112,6 +112,26 @@ def join(way):
     for *_, p in way:
         pts += p if not pts else p[1:]
     return pts
+
+
+def onward(segs, at, way):
+    """Follows the track that goes on from a point in a direction, to where the map ends: points and [(code, length)]."""
+    pts, codes, left = [tuple(at)], [], list(segs)
+    while True:
+        best = None
+        for i, (code, s) in enumerate(left):
+            for q in (s, s[::-1]):
+                if math.hypot(q[0][0] - pts[-1][0], q[0][1] - pts[-1][1]) < 0.7:
+                    k = float(heading(q) @ way)
+                    if k > 0.95 and (best is None or k > best[0]):
+                        best = k, i, q, code
+        if not best:
+            return pts, codes
+        _, i, q, code = best
+        left.pop(i)
+        pts += [tuple(p) for p in q[1:]]
+        codes.append((code, LineString(q).length))
+        way = -heading(pts[::-1])
 
 
 def chains(g):

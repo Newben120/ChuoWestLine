@@ -60,7 +60,7 @@ export class Catenary {
     const main = line.main, up = line.tracks.get('up');
     const down = data.supports;
     const curve = (t, s) => {                                              // positive: curves to the left
-      const a = t.at(Math.max(s - 15, 0)), b = t.at(Math.min(s + 15, t.length));
+      const a = t.at(Math.max(s - 15, t.start)), b = t.at(Math.min(s + 15, t.length));
       return (a.tz * b.tx - a.tx * b.tz) / 30;
     };
     const across = (s, n, least, most, wide = WIDE) => {                   // where a support stands, and the tracks between two offsets
@@ -75,7 +75,7 @@ export class Catenary {
         let e = t.at(q.s);
         for (let k = 0; k < 2 && t !== main; k++) {                        // straight across the line, also where the tracks part
           const turned = e.tx * f.tx + e.tz * f.tz;
-          q.s = Math.min(Math.max(q.s - ((e.x - p.x) * f.tx + (e.z - p.z) * f.tz) / (Math.abs(turned) > 0.5 ? turned : 1), 0), t.length);
+          q.s = Math.min(Math.max(q.s - ((e.x - p.x) * f.tx + (e.z - p.z) * f.tz) / (Math.abs(turned) > 0.5 ? turned : 1), t.start), t.length);
           e = t.at(q.s);
         }
         const off = (e.x - p.x) * lx + (e.z - p.z) * lz, along = (e.x - p.x) * f.tx + (e.z - p.z) * f.tz;
@@ -344,7 +344,7 @@ export class Catenary {
       const join = (here, there, flip) => {
         for (const w of here.wires) {
           if (there.wires.some((o) => o.t === w.t)) continue;
-          const ends = [w.t.at(0), w.t.at(w.t.length)].map((e) => new Vector3(e.x, e.y + size.contact, e.z));
+          const ends = [w.t.at(w.t.start), w.t.at(w.t.length)].map((e) => new Vector3(e.x, e.y + size.contact, e.z));
           const end = ends.sort((a, b) => a.distanceTo(there.wires[0].contact) - b.distanceTo(there.wires[0].contact))[0];
           if (end.distanceTo(w.contact) > 260) continue;
           const host = [...there.wires].sort((a, b) => a.contact.distanceTo(w.contact) - b.contact.distanceTo(w.contact))[0];

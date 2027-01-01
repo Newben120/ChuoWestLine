@@ -34,7 +34,7 @@ export class Signals {
     for (const d of Object.values(this.line.section.detours)) for (const p of d.pieces ?? []) used.add(this.line.tracks.get(p[0]));
     const S = 8, grid = new Map(), key = (a, b) => a * 100003 + b;
     const points = [];
-    for (const t of used) for (let s = 1; s < t.length; s += 2) {
+    for (const t of used) for (let s = t.start + 1; s < t.length; s += 2) {
       const p = t.at(s), q = { t, k: `${t.id}/${Math.floor(s / CELL)}`, x: p.x, y: p.y, z: p.z };
       points.push(q);
       const g = key(Math.floor(p.x / S), Math.floor(p.z / S));

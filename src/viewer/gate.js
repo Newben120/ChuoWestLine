@@ -21,9 +21,15 @@ export class Gate {
   /** While the files come in. @returns {() => void} call it when they are all there */
   files(store, total, share) {
     const show = () => this.say('読み込み中', share * Math.min(1, store.got / Math.max(total, store.asked)));
-    const timer = setInterval(show, 120);
+    const timer = this.timer = setInterval(show, 120);
     show();
     return () => { clearInterval(timer); this.from = share; this.build(); };
+  }
+
+  /** Nothing more comes: the last words on the cover. */
+  fail() {
+    clearInterval(this.timer);
+    this.line.textContent = '読み込めませんでした。ページを開き直してください。';
   }
 
   /** Everything round the visitor has to be built (again). */

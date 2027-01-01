@@ -41,7 +41,7 @@ def beside(route):
     """Places given as metres along the down track and to its left."""
     d = next(t for t in route['tracks'] if t['id'] == 'down')
     x, z = np.array(d['x']), np.array(d['z'])
-    at = np.arange(len(x)) * d['length'] / (len(x) - 1)
+    at = np.linspace(d['start'], d['length'], len(x))
     tx, tz = np.gradient(x), np.gradient(z)
 
     def point(s, off):

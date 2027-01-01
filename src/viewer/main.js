@@ -634,5 +634,5 @@ class App {
 const app = window.app = new App();
 app.load().catch((error) => {
   console.error(error);
-  $('load').querySelector('p').textContent = '読み込めませんでした。ページを開き直してください。';
+  app.gate.fail();
 });

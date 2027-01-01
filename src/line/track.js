@@ -3,16 +3,17 @@
 const GAUGE = 1067;                      // mm; the cant is measured over it
 
 export class Track {
-  /** @param {{id: string, kind: string, length: number, x: number[], y: number[], z: number[], cant?: number[]}} data */
+  /** s runs from `start` (negative for the main lines, which go on to the west of where the counting begins) to `length`.
+   * @param {{id: string, kind: string, start?: number, length: number, x: number[], y: number[], z: number[], cant?: number[]}} data */
   constructor(data) {
-    Object.assign(this, data);
+    Object.assign(this, { start: 0 }, data);
     this.count = data.x.length;
-    this.step = data.length / (this.count - 1);
+    this.step = (this.length - this.start) / (this.count - 1);
   }
 
-  /** Place on the track. Direction and curvature belong to a journey toward the end of the track. @param {number} s metres from its start */
+  /** Place on the track. Direction and curvature belong to a journey toward the end of the track. @param {number} s */
   at(s, out = {}) {
-    const u = Math.min(Math.max(s / this.step, 0), this.count - 1);
+    const u = Math.min(Math.max((s - this.start) / this.step, 0), this.count - 1);
     const i = Math.min(Math.floor(u), this.count - 2);
     const f = u - i;
     const value = (a, k) => (k < 0 ? 2 * a[0] - a[1] : k >= a.length ? 2 * a[a.length - 1] - a[a.length - 2] : a[k]);
@@ -31,15 +32,15 @@ export class Track {
   }
 
   /** Distance along the track of the point nearest to (x, z), and how far away that is. */
-  nearest(x, z, from = 0, to = this.length) {
+  nearest(x, z, from = this.start, to = this.length) {
     let best = Infinity, k = 0;
-    const last = Math.min(this.count - 1, Math.ceil(to / this.step));
-    for (let i = Math.max(0, Math.floor(from / this.step)); i <= last; i++) {
+    const last = Math.min(this.count - 1, Math.ceil((to - this.start) / this.step));
+    for (let i = Math.max(0, Math.floor((from - this.start) / this.step)); i <= last; i++) {
       const d = (this.x[i] - x) ** 2 + (this.z[i] - z) ** 2;
       if (d < best) { best = d; k = i; }
     }
-    const p = this.at(k * this.step);
-    const s = Math.min(Math.max(k * this.step + (x - p.x) * p.tx + (z - p.z) * p.tz, Math.max(from, 0)), Math.min(to, this.length));
+    const u = this.start + k * this.step, p = this.at(u);
+    const s = Math.min(Math.max(u + (x - p.x) * p.tx + (z - p.z) * p.tz, Math.max(from, this.start)), Math.min(to, this.length));
     const q = this.at(s);
     return { s, distance: Math.hypot(q.x - x, q.z - z) };
   }
@@ -58,12 +59,12 @@ export const left = (p) => {
 
 /** The way of a train, always laid out toward Nakatsugawa. */
 export class Path {
-  /** @param {Map<string, Track>} tracks @param {[string, number, number | null][]} pieces null = to the end of the track */
+  /** @param {Map<string, Track>} tracks @param {[string, number | null, number | null][]} pieces null = from the start, to the end of the track */
   constructor(tracks, pieces) {
     let at = 0;
-    this.pieces = pieces.map(([id, a, b]) => {
+    this.pieces = pieces.map(([id, from, b]) => {
       const track = tracks.get(id);
-      const end = b ?? track.length;
+      const a = from ?? track.start, end = b ?? track.length;
       const piece = { track, a, back: end < a, from: at, length: Math.abs(end - a) };
       at += piece.length;
       return piece;

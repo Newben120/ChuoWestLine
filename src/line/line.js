@@ -36,13 +36,14 @@ export class Line {
     const id = [main, ...via].join('+');
     if (!this.paths.has(id)) {
       const pieces = [];
-      let at = 0;
+      let at = null;
       for (const d of via.map((v) => this.section.detours[v]).sort((a, b) => a.from - b.from)) {
         if (d.main !== main) throw new RangeError(`${id}: a detour of the other track`);
         pieces.push([main, at, d.from], ...d.pieces);
         at = d.to;
+        if (at === null) break;
       }
-      if (at !== null) pieces.push([main, at, null]);
+      if (at !== null || !pieces.length) pieces.push([main, at, null]);
       this.paths.set(id, new Path(this.tracks, pieces));
     }
     return id;
@@ -53,7 +54,7 @@ export class Line {
     const S = 20, key = (a, b) => a * 100003 + b;
     if (!this.places) {
       this.places = new Map();
-      for (const t of this.tracks.values()) for (let s = 0; s <= t.length; s += 1.5) {
+      for (const t of this.tracks.values()) for (let s = t.start; s <= t.length; s += 1.5) {
         const p = t.at(s), k = key(Math.floor(p.x / S), Math.floor(p.z / S));
         (this.places.get(k) ?? this.places.set(k, []).get(k)).push([p.x, p.z]);
       }

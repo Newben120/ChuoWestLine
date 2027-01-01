@@ -184,14 +184,14 @@ export class Rails {
     this.near = [];
     this.cells = new Map();
     for (const t of tracks) {
-      for (let a = 0; a < t.length - 1; a += PIECE) {
+      for (let a = t.start; a < t.length - 1; a += PIECE) {
         const b = Math.min(a + PIECE, t.length), cell = this.#cell(t.at((a + b) / 2));
         cell.pieces.push([t, a, b]);
         for (const s of [a, (a + b) / 2, b]) { const { x, y, z } = t.at(s); cell.box.expandByPoint(EDGE.set(x, y, z)); }
       }
-      const n = Math.max(1, Math.round(t.length / NEAR));
+      const n = Math.max(1, Math.round((t.length - t.start) / NEAR));
       for (let i = 0; i < n; i++) {
-        const a = t.length * i / n, b = t.length * (i + 1) / n;
+        const a = t.start + (t.length - t.start) * i / n, b = t.start + (t.length - t.start) * (i + 1) / n;
         const p = t.at((a + b) / 2);
         this.near.push({ track: t, a, b, at: new Vector3(p.x, p.y, p.z), node: null });
       }

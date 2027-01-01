@@ -283,6 +283,36 @@ for ident, ends in BEDS.items():
     cut = {k: t[k][a:len(t[k]) - b] for k in 'xzy'}
     beds.append({'id': f'{ident}_bed', 'kind': 'side', 'length': round(step * (len(cut['x']) - 1), 2), **cut, 'bridges': [], 'covered': []})
 
+# ---- west of Chikusa: both main lines go on toward Tsurumai, as far as the map was fetched. s = 0 stays where it is, so s is negative there.
+segs = net.read_segments(os.path.join(CACHE, 'v16'), lambda y: y >= net.SOUTH)
+TSURUMAI = 13.3                     # rail level in the station of Tsurumai: 7 m above its streets (estimated)
+for t in tracks[:2]:
+    step, keep = t['length'] / (len(t['x']) - 1), 40
+    old = np.array([np.add(t['x'], geo.E0), -np.array(t['z']) + geo.N0]).T
+    pts, spans = net.onward(segs, old[0], -net.heading([tuple(p) for p in old[:8]]))
+    line = LineString(pts)
+    count = int(line.length / step)
+    q = np.concatenate([[line.interpolate(i * step).coords[0] for i in range(count, 0, -1)], old[:keep]])
+    x, _ = fit(q, step=step, lam=6e10, eps=1e-7, even=True, pins={count + i: old[i] for i in range(keep)})
+    print(t['id'], 'west', round(count * step), 'm, off the map at most', round(max(line.distance(Point(p)) for p in x[:count]), 2))
+    u = np.arange(-count, 0) * step
+    y0, slope = t['y'][0], (t['y'][4] - t['y'][0]) / (4 * step)
+    f = np.clip(-u / 900, 0, 1)
+    y = y0 + slope * u * (1 - f) ** 2 + (TSURUMAI - y0) * f * f * (3 - 2 * f)
+    bend = curvature(x, step)[:count]
+    at, bridges, covered = 0.0, [], []
+    for code, d in spans:
+        for c, out in ((net.BRIDGE, bridges), (net.COVERED, covered)):
+            if code == c or c == net.BRIDGE and code == net.COVERED:      # what lies below the expressway is a viaduct as well
+                out.append([max(-at - d, -count * step), -at])
+        at += d
+    join = lambda spans: [[round(a, 1), round(b, 1)] for a, b in merged(sorted([a, b, 1] for a, b in spans if b > a), 1, 2)]
+    t['x'] = [round(float(v) - geo.E0, 3) for v in x[:count, 0]] + t['x']
+    t['z'] = [round(-(float(v) - geo.N0), 3) for v in x[:count, 1]] + t['z']
+    t['y'] = [round(float(v), 3) for v in y] + t['y']
+    t['cant'] = [round(float(v), 1) for v in cant(bend)] + t['cant']
+    t['start'], t['bridges'], t['covered'] = round(-count * step, 3), join(bridges + t['bridges']), join(covered + t['covered'])
+
 names = ['千種', '大曽根', '新守山', '勝川', '春日井', '神領', '高蔵寺']
 spans = []
 for x, y, t in net.tiles(os.path.join(CACHE, 'v16')):
@@ -306,7 +336,7 @@ assert abs(halls[0][0] - 733.8) < 2, 'the west end has moved: distances in data/
 
 json.dump({
     'crs': 'EPSG:6675', 'origin': {'E': geo.E0, 'N': geo.N0}, 'source': ['G1', 'G2', 'G3'],
-    'note': 'x = 東, z = 南, y = 標高 (レール面)。down = 下り本線 (中津川方面)。s は下り本線の西端からの距離。',
+    'note': 'x = 東, z = 南, y = 標高 (レール面)。down = 下り本線 (中津川方面)。s は下り本線に沿った距離で、千種駅の西 730 m が 0。本線は start (負) から length まで。',
     'stations': [{'name': nm, 's': [round(a, 1), round(b, 1)]} for nm, (a, b) in zip(names, halls)],
     'tracks': tracks, 'beds': beds,
 }, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))

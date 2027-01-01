@@ -19,6 +19,8 @@
 | P2 | 国土交通省 PLATEAU 3D都市モデル 春日井市 (2023年度) | P1 と同じ | 2027-01-01 |
 
 W1〜W4、W10 は二次資料。重要な点は、写真や公式資料で確かめ直す。
+| T1 | Wikimedia Commons: JR Central Tsurumai Station Platform (2023-01-21)、JR Tsurumai Station 20170304 (2017-03-04)、JR-Tsurumai-station-building (2019-02-24) | 鶴舞駅のホーム、屋根、東の鋼の橋、架線柱 |
+| T2 | Wikimedia Commons: Nagoya City Bus Chiyoda 5-chome Stop (2018-09-24)、Tsuruma Koen Mae No.5 Stop (2017-05-27) | 若宮大通の名古屋高速の桁と橋脚の色 |
 
 ## 地図データの使い方
 - G1〜G5 の出典表示は「国土地理院」。一般に公開する前に、国土地理院コンテンツ利用規約と、測量成果の複製・使用の申請が要るかどうかを確かめる。

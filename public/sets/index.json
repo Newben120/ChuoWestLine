@@ -9203,6 +9203,58 @@
   ],
   "picture": false
  },
+ "tsurumai": {
+  "origin": [
+   -6135.92,
+   13.3,
+   9477.22
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "wakamiya": {
+  "origin": [
+   -5812.55,
+   22.94,
+   9084.09
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "wakamiya_ramp": {
+  "origin": [
+   -6024.37,
+   22.69,
+   9073.37
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "west": {
+  "origin": [
+   -5833.74,
+   14.12,
+   9078.57
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
  "yada": {
   "origin": [
    -3781.23,

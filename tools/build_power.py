@@ -29,7 +29,7 @@ def main():
     route = json.load(open(os.path.join(HERE, '..', 'data', 'route.json')))
     down = next(t for t in route['tracks'] if t['id'] == 'down')
     D = np.stack([down['x'], down['z']], 1)
-    step = down['length'] / (len(D) - 1)
+    step, zero = (down['length'] - down['start']) / (len(D) - 1), down['start']
     line = cKDTree(D)
     rails = cKDTree(np.concatenate([np.stack([t['x'], t['z']], 1) for t in route['tracks']]))
 
@@ -37,12 +37,12 @@ def main():
         i = min(max(int(line.query(p)[1]), 1), len(D) - 2)
         t = (D[i + 1] - D[i - 1]) / np.linalg.norm(D[i + 1] - D[i - 1])
         q = np.asarray(p) - D[i]
-        return i * step + q @ t, q[0] * t[1] - q[1] * t[0]
+        return zero + i * step + q @ t, q[0] * t[1] - q[1] * t[0]
 
     def at(s, off):
-        i = min(max(round(s / step), 1), len(D) - 2)
+        i = min(max(round((s - zero) / step), 1), len(D) - 2)
         t = (D[i + 1] - D[i - 1]) / np.linalg.norm(D[i + 1] - D[i - 1])
-        return D[i] + t * (s - i * step) + np.array([t[1], -t[0]]) * off
+        return D[i] + t * (s - zero - i * step) + np.array([t[1], -t[0]]) * off
     raw = []
     for a, b, t in net.tiles(os.path.join(CACHE, 'v16')):
         v = t.get('PwrTrnsmL')
@@ -131,7 +131,7 @@ def main():
                         ahead += d if d @ ahead >= 0 else -d
         g = float(dem(n['p'][0] + geo.E0, geo.N0 - n['p'][1]))
         if g != g:
-            g = float(down['y'][min(len(D) - 1, max(0, round(s / step)))]) - 1.5
+            g = float(down['y'][min(len(D) - 1, max(0, round((s - zero) / step)))]) - 1.5
         kind = 'red' if n['red'] else n['kind'] if n.get('kind') else 'slim' if 12900 < s < 19600 and abs(off) < 130 else 'big'
         high = HIGH[kind] * (1 if kind == 'red' else 0.92 + 0.16 * ((n['p'][0] * 0.37 + n['p'][1] * 0.71) % 1))
         towers.append([*(round(float(v), 1) for v in (n['p'][0], g, n['p'][1])), round(math.atan2(ahead[0], ahead[1]), 3), round(high, 1), kind, round(s), round(off)])

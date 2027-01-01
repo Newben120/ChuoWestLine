@@ -47,7 +47,7 @@ def prepare():
     route = json.load(open(os.path.join(HERE, '..', 'data', 'route.json')))
     p, on, ways = [], [], []
     for t in route['tracks']:
-        s = np.linspace(0, t['length'], len(t['x']))
+        s = np.linspace(t.get('start', 0), t['length'], len(t['x']))
         k = np.ones(len(s), bool)
         for a, b in t['bridges']:
             k[(s > a) & (s < b)] = False

@@ -289,7 +289,7 @@ KM0 = 390130                                                               # met
 
 def distances():
     """距離標 on the left of the up track, the way the numbers grow."""
-    for m in range(math.ceil((KM0 - DOWN.length) / 100) * 100, KM0, 100):
+    for m in range(math.ceil((KM0 - DOWN.length) / 100) * 100, int(KM0 - DOWN.start), 100):
         s = KM0 - m
         at = beside('up', s, -1, [2.35, 2.55, 2.8, 3.1, 3.4, 2.15], reach=4)
         if not at:

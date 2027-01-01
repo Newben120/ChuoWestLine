@@ -113,7 +113,7 @@ def town(part, parts):
     down = next(t for t in route['tracks'] if t['id'] == 'down')
     D = np.stack([down['x'], down['z']], 1)
     line = cKDTree(D)
-    step = down['length'] / (len(D) - 1)
+    step, zero = (down['length'] - down['start']) / (len(D) - 1), down['start']
     town = pickle.load(open(os.path.join(CACHE, 'plateau', 'town.pkl'), 'rb'))
     town['bldg'].sort(key=lambda b: b['ring'][0][0] // 300 * 1e6 + b['ring'][0][1])
     n = len(town['bldg'])
@@ -145,7 +145,7 @@ def town(part, parts):
             continue
         c = np.array(poly.centroid.coords[0])
         q, k = line.query(c)
-        s = k * step
+        s = zero + k * step
         inside = contains_xy(poly, tracks[:, 0][(near_i := near.query_ball_point(c, 60))], tracks[:, 2][near_i]).any() if dist < 60 else False
         if inside or dist < 2.0 or (dist < 5 and any(a - 6 < s < e + 6 for a, e in halls)):      # stations and bridges are built on their own
             skipped['rail'] += 1

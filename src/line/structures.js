@@ -71,7 +71,7 @@ export class Structures {
     this.platforms = [];
     this.bridges = [];
     for (const station of section.stations) if (!own.has(station.name)) for (const p of station.platforms) this.#platform(p);
-    for (const t of tracks.values()) for (const [a, b] of without(t.bridges, built.get(t) ?? [])) if (b - a > 4) this.#bridge(t, Math.max(a, 0), Math.min(b, t.length));
+    for (const t of tracks.values()) for (const [a, b] of without(t.bridges, built.get(t) ?? [])) if (b - a > 4) this.#bridge(t, Math.max(a, t.start), Math.min(b, t.length));
     this.#gather();
   }
 

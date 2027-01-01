@@ -22,9 +22,10 @@ def diff(n, k):
     return diags([np.full(n - k, v) for v in c], range(k + 1), shape=(n - k, n)).tocsc()
 
 
-def fit(pts, step=5.0, lam=2e4, iters=30, pins=None, eps=1e-9, w=None):
-    """pins: {index: (x, y)} fixed points. Returns the fitted points at about `step` spacing."""
-    q, h = resample(pts, step)
+def fit(pts, step=5.0, lam=2e4, iters=30, pins=None, eps=1e-9, w=None, even=False):
+    """pins: {index: (x, y)} fixed points. even: the points lie `step` apart already.
+    Returns the fitted points at about `step` spacing."""
+    q, h = (np.array(pts, float), step) if even else resample(pts, step)
     n = len(q)
     if n < 6:
         return q, h

@@ -49,12 +49,13 @@ export class Ground {
     const m = leavesOpenings(new MeshStandardMaterial({ roughness: 0.96 }));
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, wind, light, { coverD: { value: cover[3] }, spots: { value: this.detail }, soils: { value: this.soils }, coverA: { value: cover[0] }, coverB: { value: cover[1] }, coverC: { value: cover[2] } });
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;\nvarying vec2 vScene;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;\nvCover = uv;\nvScene = (modelMatrix * vec4(position, 1.0)).xz;');
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlace;\nvarying vec2 vCover;\nvarying vec2 vScene;\nvarying vec4 vBank;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = position.xz;\nvCover = uv;\nvScene = (modelMatrix * vec4(position, 1.0)).xz;\nvBank = vec4(normal, position.y);');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
           varying vec2 vPlace;
           varying vec2 vCover;
           varying vec2 vScene;
+          varying vec4 vBank;
           uniform sampler2D spots, coverA, coverB, coverC, coverD;
           uniform vec4 shadeSpot;
           ${GUST}
@@ -113,6 +114,18 @@ export class Ground {
               vec3 yard = vec3(0.0);
               if (bitumen < 1.0) yard = soil(1.0, 4.0) * 0.84;
               if (bitumen > 0.0) yard = mix(yard, soil(0.0, 2.0) * 1.25, bitumen);
+              float steep = smoothstep(0.945, 0.90, normalize(vBank.xyz).y);
+              if (steep > 0.0) {                                             // a slope faced with concrete: joints, and the marks of rain running down
+                vec2 down = normalize(vBank.xz + 1e-5);
+                float h = vBank.w, wide = max(fwidth(h), 0.004), runs = 0.0;
+                vec3 skin = mix(soil(1.0, 3.0), vec3(0.36, 0.345, 0.32), 0.45) * 1.02;
+                for (float i = -3.0; i < 3.5; i++) { vec2 at = vPlace + down * i * 0.55; runs += noise1(at * 2.1) * 0.6 + noise1(at * 5.3 + 7.0) * 0.4; }
+                runs = (runs / 7.0 - 0.5) * 2.0 + 0.5;
+                skin *= 1.0 - 0.34 * smoothstep(0.52, 0.86, runs) - 0.16 * smoothstep(-0.05, 0.2, broad);
+                float joint = abs(fract(h / 1.6 + 0.3) - 0.5) * 1.6;         // 0.8 = at the joint
+                skin *= 1.0 - 0.45 * near * (1.0 - smoothstep(0.012 + wide * 0.5, 0.02 + wide * 1.5, 0.8 - joint)) * clamp(0.03 / wide, 0.0, 1.0);
+                yard = mix(yard, skin, steep);
+              }
               c = mix(c, yard, paved);
             }
             float blowing = 0.5;

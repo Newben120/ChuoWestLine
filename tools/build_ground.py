@@ -17,7 +17,8 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt as edt, gaussian_filter, maximum_filter
+from scipy.interpolate import LinearNDInterpolator
+from scipy.ndimage import binary_opening, distance_transform_edt as edt, gaussian_filter, maximum_filter
 from scipy.spatial import cKDTree
 
 from shapely import contains_xy, prepare as prep
@@ -63,6 +64,16 @@ def prepare():
 def clean(rings):
     q = Polygon(rings[0], [r for r in rings[1:] if len(r) > 2]) if len(rings[0]) > 2 else Polygon()
     return q if q.is_valid else q.buffer(0)
+
+
+def steepness(c, X, Z):
+    """Rise over run of the made ground of a square."""
+    q = next(k for k in G['chunks'] if k['c'] == c)
+    raw = np.fromfile(os.path.join(OUT, 'ground.bin'), np.uint16, q['v'][1] * 3, offset=q['v'][0]).reshape(-1, 3) / 100.0
+    high = LinearNDInterpolator(raw[:, [0, 2]] - G['pad'] + np.array([c[0] * CHUNK, c[1] * CHUNK]), raw[:, 1])(X[::2, ::2], Z[::2, ::2])
+    step = X[0, 2] - X[0, 0]
+    gz, gx = np.gradient(gaussian_filter(np.nan_to_num(high, nan=float(raw[:, 1].mean())), 0.8 / step), step)
+    return np.hypot(gx, gz).repeat(2, 0).repeat(2, 1)
 
 
 def picture(c):
@@ -145,6 +156,14 @@ def picture(c):
         bed = np.clip((8 - d) / 3, 0, 1)
         paved = paved * (1 - bed) + 0.5 * bed
         plants = plants * (1 - 0.75 * np.clip((4.5 - d) / 2, 0, 1))
+    if near:                                                               # slopes of the line with a smooth grey skin are faced with concrete (mown grass keeps 8 and more of green, concrete -3 to 0; bare soil is redder)
+        flat = np.sqrt(np.maximum(gaussian_filter(lum * lum, 0.9 / m) - gaussian_filter(lum, 0.9 / m) ** 2, 0))
+        beside = tracks.query(P, distance_upper_bound=30)[0].reshape(size, size) < 30
+        faced = ok & beside & (road < 0.5) & (gaussian_filter(exg, 1.2 / m) < 3) & (gaussian_filter(c3[..., 0] - c3[..., 2], 1.2 / m) < 18.5) & (lum > 126) & (lum < 215) & (flat < 14) & (steepness(c, X, Z) > 0.33)
+        share_ = gaussian_filter(binary_opening(faced).astype(np.float32), 1.8 / m)                # what lies between faced places is faced as well
+        faced = (share_ > 0.22) & beside & (road < 0.5) & (gaussian_filter(exg, 0.8 / m) < 6) & (steepness(c, X, Z) > 0.28)
+        faced = np.clip(gaussian_filter(faced.astype(np.float32), 0.5 / m) * 3 - 0.5, 0, 1)
+        paved, plants = paved * (1 - faced) + faced, plants * (1 - faced)
     grow = lambda q: half((edt(np.isin(use, [codes.index(q) + 1])) / k > 0.45).astype(np.float32))
     rice, crop = grow('201'), grow('202')
     tone = gaussian_filter(np.where(ok, lum, 118) * 1.0, 1.4 / m)

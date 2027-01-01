@@ -135,7 +135,12 @@ export class Catenary {
       if (s < p.body[0] - 2 || s > p.body[1] + 2 || !p.tracks.includes(q.t.id) || p.kind !== 'side') continue;
       if ((p.side === 'L') === (side > 0)) return 1.56 + p.width + 0.55;
     }
-    return this.size.pole;
+    return this.#out(s);
+  }
+
+  /** From the middle of a track to the poles beside it, farther out where a bridge has girders or walls there. */
+  #out(s) {
+    return this.data.outside.ranges.find(([a, b]) => s >= a && s <= b)?.[2] ?? this.size.pole;
   }
 
   /** Puts parts into the list of a support as [name, matrix], relative to its place on the down track: x = left, y = up, z = along the line; back = turned round. */
@@ -210,7 +215,7 @@ export class Catenary {
     const first = tracks[0], last = tracks.at(-1);
 
     if (kind === 'arm' || kind === 'slim' || kind === 'lattice') {
-      const out = { arm: size.pole, slim: 3.35, lattice: 3.3 }[kind];
+      const out = { arm: this.#out(u.s), slim: 3.35, lattice: 3.3 }[kind];
       for (const q of tracks) {
         const side = q === up ? -1 : 1;
         const x = q.off + side * out, back = side > 0;
@@ -220,6 +225,17 @@ export class Catenary {
         put('arm_pull', tip, q.y, near ? { back, scale: 0.65 } : { back: !back });
         this.#lines(u, put, spot, side, x, q.y, kind, q);
       }
+      return;
+    }
+
+    if (kind === 'slab') {                                                 // brackets right under the slab that carries the Meitetsu Seto line
+      for (const q of tracks) {
+        const tip = q.off + q.lean + q.stagger;
+        put('pipe', q.off + 1.9, q.y, { scale: (1.9 - q.lean - q.stagger + 1.35) / 2.6 });
+        put('pull', tip, q.y, { back: true });
+      }
+      if (main) this.#lines(u, put, spot, 1, main.off + 3.3, 0, kind, main);
+      if (up) this.#lines(u, put, spot, -1, up.off - 3.3, 0, kind, up);
       return;
     }
 

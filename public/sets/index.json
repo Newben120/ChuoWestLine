@@ -2346,6 +2346,32 @@
   "runs": true,
   "holes": []
  },
+ "kachi_east": {
+  "origin": [
+   -2320.44,
+   21.22,
+   1131.96
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "kachi_west": {
+  "origin": [
+   -3036.37,
+   20.39,
+   1833.96
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
  "kachigawa": {
   "origin": [
    -2587.34,
@@ -6327,6 +6353,19 @@
    ]
   ]
  },
+ "meinikan": {
+  "origin": [
+   -3021.34,
+   29.41,
+   1873.13
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
  "ozone": {
   "origin": [
    -4406.03,
@@ -7379,6 +7418,32 @@
     ]
    ]
   ]
+ },
+ "ozone_east": {
+  "origin": [
+   -4332.53,
+   14.14,
+   5362.31
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "seto": {
+  "origin": [
+   -4369.43,
+   14.89,
+   5427.87
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
  },
  "shinmoriyama": {
   "origin": [
@@ -8734,6 +8799,19 @@
     ]
    ]
   ]
+ },
+ "shonai": {
+  "origin": [
+   -2955.43,
+   18.49,
+   2827.25
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
  },
  "yada": {
   "origin": [

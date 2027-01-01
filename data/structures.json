@@ -3,6 +3,7 @@
  "ownBuildings": {
   "note": "blender/sets で個別に作った建物。tools/build_town.py が街から外す (PLATEAU の id)",
   "ids": [
+   "bldg_19d4c7de-fa80-4a39-a43f-95dd061bc2d1",
    "bldg_ceec6e61-7e2b-40a7-9e2c-e18b98b9c1a0",
    "bldg_f916b1a8-364d-40d6-8f98-0265e0df9234",
    "bldg_e7f7476d-b222-4a79-a825-bc8a3b903edd",
@@ -12,6 +13,12 @@
  },
  "sets": {
   "yada": { "name": "矢田川橋梁", "from": 4331.6, "to": 4505.8, "openDeck": [4331.6, 4505.8] },
+  "shonai": { "name": "庄内川橋梁", "from": 6524, "to": 6826 },
+  "kachi_west": { "name": "勝川高架 (駅の西)", "from": 7139, "to": 8236 },
+  "kachi_east": { "name": "勝川高架 (駅の東)", "from": 8470, "to": 8925.4 },
+  "meinikan": { "name": "名二環 (勝川の西)" },
+  "ozone_east": { "name": "大曽根の東の高架", "from": 3379.4, "to": 3880 },
+  "seto": { "name": "名鉄瀬戸線の高架と大曽根駅" },
   "crossing_9254": { "name": "踏切 (s 9254)", "from": 9252.2, "to": 9256.8 },
   "crossing_9301": { "name": "踏切 (s 9301)", "from": 9299.1, "to": 9303.3 },
   "crossing_9450": { "name": "踏切 (s 9450)", "from": 9447.0, "to": 9453.6 },

@@ -132,7 +132,7 @@ def add(ident, kind, x, y, spans, cants=None):
         'id': ident, 'kind': kind, 'length': round(float(arc(x)[-1]), 2),
         'x': [round(float(v) - geo.E0, 3) for v in e], 'z': [round(-(float(v) - geo.N0), 3) for v in nn],
         'y': [round(float(v), 3) for v in y], **({'cant': [round(float(v), 1) for v in cants]} if cants is not None else {}),
-        'bridges': [[round(a, 1), round(b, 1)] for a, b in merged(spans, net.BRIDGE)],
+        'bridges': [[round(a, 1), round(b, 1)] for a, b in merged(spans, net.BRIDGE, 22)],   # 22: the viaduct goes on under the expressway at Kachigawa
         'covered': [[round(a, 1), round(b, 1)] for a, b in merged(spans, net.COVERED, 2)],
     })
 

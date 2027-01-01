@@ -1,0 +1,20 @@
+{
+  "note": "街の建物のうち、写真や航空写真で色が分かるもの。id は PLATEAU の建物の id の終わり12文字。書いた項目だけ、tools/build_town.py の決まりの代わりに使う (style, wall, paint)。形から作った目印は blender/sets/landmarks.py",
+  "looks": {
+    "ec2eabf74084": {"paint": "#dcd9d2", "why": "千種の駅前の高層 (31階)。色は推定"},
+    "6e1a450d757a": {"paint": "#e4e1da", "why": "千種の高層 (26階)。色は推定"},
+    "33d7e0ce0a06": {"paint": "#d6cdc0", "why": "s 2480 の単独の高層 (30階)。色は推定"},
+    "d7c38a370179": {"paint": "#a98272", "wall": "tile", "why": "大曽根の下りホームから奥に見える茶色いタイルのマンション。cm-Ozone_Sta_20220217-04"},
+    "b7367599efc0": {"paint": "#e9e7e2", "wall": "tile", "why": "勝川駅西の2棟目の高層。白い。cm-JR_Central_Kachigawa_Station_Overlooking_Shin-Moriyama"},
+    "c28ddd8fa8ec": {"paint": "#f0efec", "wall": "mortar", "why": "春日井駅西の白い高層。cm-Chūō_Main_Line_Kasugai"},
+    "929a9b7d38a0": {"paint": "#b08d72", "wall": "tile", "why": "同、茶色の中高層。同じ写真"},
+    "1b1152bf3178": {"paint": "#a88066", "wall": "tile", "why": "同上"},
+    "2a059bb39295": {"paint": "#b5765c", "wall": "tile", "why": "屋上が赤茶 (G4)。壁は推定"},
+    "34f39d714fdd": {"paint": "#e6ebec", "style": "office", "wall": "alc", "why": "新守山の北の白い建物 (青いガラス)。kekS-22〜25"},
+    "9051a4b1d6ce": {"paint": "#6a6c70", "wall": "tile", "why": "新守山の右の濃い灰色の高層。C2, kekS-09"},
+    "176c3cb7c9e8": {"paint": "#e2ddd3", "why": "同じく白の高層"},
+    "174c4d39d8bd": {"paint": "#e6e8e6", "style": "factory", "wall": "ribbed", "why": "ビール工場の白い大きな建物。壁は屋根の色からの推定"},
+    "5279218a594c": {"paint": "#efe9df", "style": "public", "why": "高蔵寺の病院。壁の色は推定"},
+    "845d30e8912c": {"paint": "#d9bcb0", "why": "高蔵寺の手前の高層。屋上が桃色 (G4)、壁は推定"}
+  }
+}

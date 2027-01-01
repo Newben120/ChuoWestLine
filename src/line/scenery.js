@@ -14,7 +14,7 @@ export class Scenery {
     return new Scenery(base, list, coarse ? [2000, 2700] : [3600, 5000]);
   }
 
-  /** @param {number[]} reach metres to the middle of a set within which it is fetched, and beyond which it is given up */
+  /** @param {number[]} reach metres to the middle of a set within which it is fetched, and beyond which it is given up. Sets seen from farther than 3 km have their own. */
   constructor(base, list, reach) {
     Object.assign(this, { base, reach });
     this.group = new Group();
@@ -79,10 +79,10 @@ export class Scenery {
     for (const set of this.sets) {
       const d = set.at.distanceTo(eye);
       if (!set.cells) {
-        if (d < this.reach[0] && !set.failed) this.#fetch(set);
+        if (d < (set.levels[2] > 3000 ? set.levels[2] : this.reach[0]) && !set.failed) this.#fetch(set);
         continue;
       }
-      if (d > this.reach[1] && set.node) {
+      if (d > Math.max(this.reach[1], set.levels[2] > 3000 ? set.levels[2] * 1.2 : 0) && set.node) {
         set.node.traverse((o) => o.geometry?.dispose());
         set.own.forEach((m) => { m.map.dispose(); m.dispose(); });
         set.node.removeFromParent();

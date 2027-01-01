@@ -126,6 +126,7 @@ def town(part, parts):
     halls = [(p['body'][0], p['body'][1]) for st in section['stations'] for p in st['platforms']]
     chunks, stats, skipped = {}, {}, {'far': 0, 'rail': 0, 'shape': 0}
     own = set(json.load(open(os.path.join(HERE, '..', 'data', 'structures.json')))['ownBuildings']['ids'])
+    looks = json.load(open(os.path.join(HERE, '..', 'data', 'landmarks.json')))['looks']
     for b in town['bldg']:
         if b.get('id') in own:                                            # modelled by hand in blender/sets
             continue
@@ -189,6 +190,8 @@ def town(part, parts):
             style = 'factory' if area > 60 else 'shed'
         else:
             style = 'mansion' if tall > 14 else 'factory' if area > 380 else 'siding' if tall > 4.4 and area > 35 else 'shed'
+        hand = looks.get((b.get('id') or '')[-12:], {})
+        style = hand.get('style', style)
         # ---- colour of the roof, and whether its two sides differ in light
         u, rects, share = rectangles(ring)
         v = np.array([-u[1], u[0]])
@@ -275,6 +278,9 @@ def town(part, parts):
             wall = 'board'
         if style == 'office' and rnd.random() < 0.35:
             wall = 'tile'
+        wall = hand.get('wall', wall)
+        if 'paint' in hand:
+            paint = np.array(srgb(hand['paint']), float)
         # the aerial view is taken in hard sun and the camera's own curve: bring it to the paint's own colour
         roof = np.clip((colour - 14) * 0.92, 18, 235)
         if cover in ('kawara', 'slate') and roof.mean() > 150:

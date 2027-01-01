@@ -135,6 +135,7 @@ MATS = {
     'louvre': ((0.60, 0.605, 0.60), 0.15, 0.55),
     'girder_red': ((0.30, 0.165, 0.125), 0.1, 0.6),         # old red paint of the girders at Ozone, faded
     'panel_cream': ((0.62, 0.575, 0.465), 0.0, 0.75),        # painted concrete beams
+    'tower_red': ((0.46, 0.075, 0.03), 0.0, 0.5),              # aviation red of tall towers
     'bridge_green': ((0.065, 0.20, 0.13), 0.1, 0.55),        # girders of the expressway at Kachigawa
     'net_green': ((0.05, 0.30, 0.17), 0.0, 0.55),
     'line_white': ((0.60, 0.59, 0.56), 0.0, 0.85),          # lines on the platform

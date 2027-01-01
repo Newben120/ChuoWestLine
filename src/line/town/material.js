@@ -27,6 +27,7 @@ export async function loadLooks(base) {
 const HEAD = (looks) => /* glsl */ `
   #define FRONTS ${looks.fronts.length}
   #define SHEETS ${looks.sheets.length}
+  #define TILE ${looks.sheets.findIndex((s) => s.name === 'tile')}
   varying vec2 vWall;
   varying vec3 vPaint;
   flat varying vec4 vLook;
@@ -56,7 +57,8 @@ const BODY = /* glsl */ `
       if (level < 0.35) {
         float run = noise1(vec2(vWall.x * 5.0 + own, vWall.y * 0.18)) * noise1(vec2(vWall.x * 1.1 - own, vWall.y * 0.10 + 3.0));
         float foot = (1.0 - smoothstep(0.05, 0.55 + 0.5 * blot, vWall.y)) * (0.5 + 0.5 * noise1(vWall * vec2(4.0, 7.0)));
-        wall *= 1.0 - k * (0.30 * smoothstep(0.26, 0.66, run) + 0.30 * foot + 0.10 * (blot - 0.5));
+        float worn = sheet == TILE ? 0.3 : vLook.w > 5.5 ? 0.5 : 1.0;         // tiles shed the dirt, tall buildings are kept up
+        wall *= 1.0 - k * (0.30 * worn * smoothstep(0.26, 0.66, run) + 0.30 * foot + 0.10 * (blot - 0.5));
         wall = mix(wall, wall * vec3(1.02, 0.98, 0.90), k * foot);
       } else {
         wall *= 1.0 + k * 0.26 * (blot - 0.5) + k * 0.14 * (noise1(vWall * 2.7) - 0.5);
@@ -68,6 +70,13 @@ const BODY = /* glsl */ `
       vec2 cell = floor(at);
       if (vWall.y < lift - 0.03) { wall = vec3(0.36, 0.35, 0.32) * (0.9 + 0.3 * skin.r); townSlope *= 0.15; }
       wall *= mix(0.74, 1.0, smoothstep(0.0, 0.9, vWall.y));
+      if (vLook.w > 4.5) {                                                // tall buildings: joints at the floors and every other bay, often darker lower floors
+        float pick = fract(dot(vPaint, vec3(37.0, 91.0, 53.0)) * 7.3);
+        if (sheet == TILE && pick > 0.45 && at.y < (pick > 0.75 ? 1.0 : 2.0)) wall *= vec3(0.60, 0.56, 0.55);
+        vec2 joint = abs(fract(at * vec2(0.5, 1.0) + 0.5) - 0.5) * vec2(2.0 * bay, storey), soft = fwidth(vWall) + 0.004;
+        vec2 cut = (1.0 - smoothstep(vec2(0.014), vec2(0.014) + soft, joint)) * clamp(0.05 / soft, 0.0, 1.0);
+        wall *= 1.0 - 0.34 * max(cut.x, cut.y);
+      }
       if (cell.x >= 0.0 && cell.x < vLook.z && cell.y >= 0.0 && cell.y < vLook.w) {
         int k = int(vGrid.x + 0.5) + int(cell.y) * int(vLook.z + 0.5) + int(cell.x);
         int f = int(texelFetch(plan, ivec2(k & 127, k >> 7), 0).r * 255.0 + 0.5) - 1;

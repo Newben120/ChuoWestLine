@@ -6,6 +6,7 @@ import trackSpec from '../../data/track.json';
 import catenary from '../../data/catenary.json';
 import signalData from '../../data/signals.json';
 import crossingData from '../../data/crossings.json';
+import powerData from '../../data/power.json';
 import structures from '../../data/structures.json';
 import timetable from '../../data/timetable.json';
 import formationData from '../../vendor/k20/data/formation.json';
@@ -31,6 +32,7 @@ import { Structures } from '../line/structures.js';
 import { Signals } from '../train/signals.js';
 import { Crossings } from '../train/crossings.js';
 import { CrossingView } from '../line/crossings.js';
+import { Power } from '../line/power.js';
 import { Conductor, Driver } from '../train/crew.js';
 import { Fleet, Hero } from '../train/fleet.js';
 import { Parked } from '../train/parked.js';
@@ -152,8 +154,9 @@ class App {
     this.catenary = new Catenary(this.line, parts, catenary);
     this.signals = new Signals(this.line, signalData.made.signals);
     this.crossings = new Crossings(this.line, crossingData);
-    [this.signage, this.crossingView] = await Promise.all([
+    [this.signage, this.crossingView, this.power] = await Promise.all([
       Signage.load(BASE, signalData, this.line, this.signals, this.coarse), CrossingView.load(BASE, this.line, this.crossings, crossingData.made, this.coarse),
+      Power.load(BASE, powerData, this.coarse),
     ]);
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
     this.hero = new Hero(formation);
@@ -165,7 +168,7 @@ class App {
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
     this.boards = new Boards(scenery.sets);
     this.pits = new Pits(scenery.sets, ground.group);
-    this.world.add(this.boards.group, this.pits.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.crossingView.group, this.fleet.group, this.parked.group);
+    this.world.add(this.boards.group, this.pits.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.crossingView.group, this.power.group, this.fleet.group, this.parked.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line, scenery.sets);
     this.rider = new Rider(interior, dimensions.side);
@@ -420,7 +423,7 @@ class App {
   #resize() {
     const { innerWidth: w, innerHeight: h } = window;
     this.renderer.setSize(w, h, false);
-    for (const w of [this.catenary?.wire, this.yards?.wire]) if (w) this.renderer.getDrawingBufferSize(w.userData.size.value);
+    for (const w of [this.catenary?.wire, this.yards?.wire, this.power?.wire, this.power?.bars]) if (w) this.renderer.getDrawingBufferSize(w.userData.size.value);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -466,6 +469,7 @@ class App {
     this.boards.update(this.fleet.plans, this.fleet.now, eye);
     this.signage.update(eye, this.renderer);
     this.crossingView.update(eye, this.renderer, this.fleet.now);
+    this.power.update(eye);
     const strung = this.catenary.update(eye, this.still ? 60 : 1);
     const built = this.scenery.update(eye) && strung;
     const housed = this.town.update(eye, this.still ? 60 : 1) & this.yards.update(eye, this.still ? 60 : 1);

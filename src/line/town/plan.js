@@ -57,6 +57,7 @@ export function layOut(b, F) {
   const office = rnd() < 0.45 ? F.office_ribbon : F.office_window;
   const door = Math.floor(rnd() * Math.max(1, front.bays));
   const bald = rnd();
+  const line = (w, i) => { const q = Math.sin(b.seed * 12.9898 + w.l * 7.13 + i * 78.233) * 43758.5453; return q - Math.floor(q); };
   const shut = () => (rnd() < 0.3 ? F.shop_shutter : pick('shop_glass', 'shop_glass', 'shop_red', 'shop_green'));
   let bal = 1 + (rnd() < 0.3 ? 1 : 0);
   for (const w of b.walls) {
@@ -81,7 +82,7 @@ export function layOut(b, F) {
       } else if (style === 'apartment' || style === 'mansion') {
         if (w.kind === BALCONY) id = r < 0.36 ? F.flat_wash : r < 0.8 ? F.flat_plain : F.flat_wide;
         else if (w.kind === GALLERY) id = F.flat_door;
-        else if (wide) id = r < (i === 0 || i === w.bays - 1 ? 0.3 : 0.55) && bald < 0.75 ? F.flat_side : 0;
+        else if (wide) id = line(w, i) < (i === 0 || i === w.bays - 1 ? 0.3 : 0.55) && bald < 0.75 ? F.flat_side : 0;   // one above the other
         if (ground && w === front && i === Math.floor(w.bays / 2) && style === 'mansion') id = F.office_door;
         else if (ground && toFront && b.shop && w.kind !== BALCONY) id = shut();
       } else if (style === 'office') {

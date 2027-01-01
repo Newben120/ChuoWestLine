@@ -192,6 +192,8 @@ def town(part, parts):
             style = 'mansion' if tall > 14 else 'factory' if area > 380 else 'siding' if tall > 4.4 and area > 35 else 'shed'
         hand = looks.get((b.get('id') or '')[-12:], {})
         style = hand.get('style', style)
+        if style == 'shed' and tall > 4.6 and area < 36:                     # a hut: the survey hit a wire, a tree or the viaduct beside it
+            tall = 2.7 + 0.02 * area
         # ---- colour of the roof, and whether its two sides differ in light
         u, rects, share = rectangles(ring)
         v = np.array([-u[1], u[0]])

@@ -1,7 +1,18 @@
 {
  "note": "Blenderで作った橋や駅 (blender/sets) が受け持つ範囲。s は down に沿った距離 (m)。この範囲では仮の橋や仮のホームを描かない。openDeck はバラストのない橋で、枕木も橋の側で作る。",
+ "ownBuildings": {
+  "note": "blender/sets で個別に作った建物。tools/build_town.py が街から外す (PLATEAU の id)",
+  "ids": [
+   "bldg_ceec6e61-7e2b-40a7-9e2c-e18b98b9c1a0",
+   "bldg_f916b1a8-364d-40d6-8f98-0265e0df9234",
+   "bldg_e7f7476d-b222-4a79-a825-bc8a3b903edd",
+   "bldg_5318e425-e490-4f31-b803-db00122c1d34",
+   "bldg_2deb2b01-5cd8-45d6-8637-8a43584c2390"
+  ]
+ },
  "sets": {
   "yada": { "name": "矢田川橋梁", "from": 4331.6, "to": 4505.8, "openDeck": [4331.6, 4505.8] },
+  "depot": { "name": "神領車両区", "from": 12900, "to": 14350 },
   "cutting": { "name": "千種〜大曽根の切通しと跨線橋", "from": 660.0, "to": 2720.0 },
   "kasugai": { "name": "春日井駅", "station": "春日井" },
   "jinryo": { "name": "神領駅と東名高速", "station": "神領" },

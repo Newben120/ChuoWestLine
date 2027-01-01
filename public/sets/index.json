@@ -1107,6 +1107,19 @@
   ],
   "picture": false
  },
+ "depot": {
+  "origin": [
+   1935.91,
+   27.7,
+   -1317.87
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": true
+ },
  "jinryo": {
   "origin": [
    2261.38,

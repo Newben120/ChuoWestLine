@@ -26,7 +26,7 @@ export class Catenary {
     this.poles = [];                                                       // { x, y, z }: also for whoever must not stand in one
     this.#place();
     this.cells = new Map();
-    for (const u of this.supports) this.#cell(Math.floor(u.s / CELL)).supports.push(u);
+    for (const u of [...this.supports, ...this.yards.flat()]) this.#cell(Math.floor(u.s / CELL)).supports.push(u);
     this.#string();
     this.far = this.#sieve(parts.coat);
     this.wire = wireMaterial();
@@ -62,7 +62,7 @@ export class Catenary {
       const a = t.at(Math.max(s - 15, 0)), b = t.at(Math.min(s + 15, t.length));
       return (a.tz * b.tx - a.tx * b.tz) / 30;
     };
-    this.supports = down.map(([s, kind], n) => {
+    const across = (s, n, least, most, wide = WIDE) => {                   // where a support stands, and the tracks between two offsets
       const p = main.at(s);
       const [lx, lz] = left(p);
       const l = Math.hypot(p.tx, p.tz);
@@ -70,7 +70,7 @@ export class Catenary {
       const found = [];
       for (const t of tracks) {
         const q = t === main ? { s, distance: 0 } : t.nearest(p.x, p.z);
-        if (q.distance > WIDE * 1.2) continue;
+        if (q.distance > wide * 1.2) continue;
         let e = t.at(q.s);
         for (let k = 0; k < 2 && t !== main; k++) {                        // straight across the line, also where the tracks part
           const turned = e.tx * f.tx + e.tz * f.tz;
@@ -78,7 +78,7 @@ export class Catenary {
           e = t.at(q.s);
         }
         const off = (e.x - p.x) * lx + (e.z - p.z) * lz, along = (e.x - p.x) * f.tx + (e.z - p.z) * f.tz;
-        if (Math.abs(along) > 1.5 || Math.abs(off) > WIDE || Math.abs(e.y - p.y) > 2.2) continue;
+        if (Math.abs(along) > 1.5 || Math.abs(off) > wide || off < least || off > most || Math.abs(e.y - p.y) > 2.2) continue;
         const lean = Math.sin(e.roll) * size.contact;                      // the wire follows the tilted pantograph
         const [ex, ez] = left(e);
         const bend = curve(t, q.s);
@@ -88,6 +88,12 @@ export class Catenary {
         found.push({ t, s: q.s, off, y: e.y - p.y, lean: lean * turn, bend, stagger: own * turn });
       }
       found.sort((a, b) => b.off - a.off);                                 // from the left
+      return { f, found };
+    };
+    const one = (list, lead) => list.filter((q, k) => lead(q) || !list.some((o, m) => o !== q && Math.abs(o.off - q.off) < 0.9 && (lead(o) || m < k)));   // tracks that are still one at a turnout share a wire
+    this.supports = down.map(([s, kind], n) => {
+      const yard = data.yards.find((y) => s > y.own[0] && s < y.own[1]);   // the depot has beams of its own
+      const { f, found } = across(s, n, -Infinity, yard ? yard.own[2] : Infinity);
       const lead = (q) => q.t === main || q.t === up;
       const beam = (t) => {                                                // the tracks that share a beam with this one
         const at = found.findIndex((q) => q.t === t);
@@ -95,7 +101,7 @@ export class Catenary {
         let i = at, j = at;
         while (i > 0 && found[i - 1].off - found[i].off < this.#reach(found[i - 1], found[i], s)) i -= 1;
         while (j < found.length - 1 && found[j].off - found[j + 1].off < this.#reach(found[j], found[j + 1], s)) j += 1;
-        return found.slice(i, j + 1).filter((q, k, list) => lead(q) || !list.some((o, m) => o !== q && Math.abs(o.off - q.off) < 0.9 && (lead(o) || m < k)));   // tracks that are still one at a turnout share a wire
+        return one(found.slice(i, j + 1), lead);
       };
       const groups = [beam(main)];
       if (!groups[0].some((q) => q.t === up)) groups.push(beam(up));
@@ -104,6 +110,13 @@ export class Catenary {
         groups: groups.filter((g) => g.length).map((g) => ({ tracks: g, kind: g.every(lead) || kind === 'hang' ? kind : 'portal' })),
       };
     });
+    this.yards = data.yards.map((yard) => yard.supports.map(([s, from, to, base, tower], n) => {
+      const { f, found } = across(s, n, from, to, 100);
+      const tracks = one(found, () => false);
+      const u = { s, n, f, from, low: false, side: {}, list: [], wires: [], frames: [], home: new Vector3(f.x, f.y, f.z), groups: [{ tracks, kind: 'yard' }] };
+      this.#yard(u, tracks, from, to, base, tower);
+      return u;
+    }));
     for (const u of this.supports) for (const g of u.groups) this.#build(u, g);
   }
 
@@ -125,12 +138,8 @@ export class Catenary {
     return this.size.pole;
   }
 
-  /** Lists the parts of a support as [name, matrix], relative to its place on the down track. */
-  #build(u, { tracks, kind }) {
-    const { size } = this;
-    const { f, list } = u;
-    const main = tracks.find((q) => q.t === this.line.main), up = tracks.find((q) => q.t.id === 'up');
-    // x = left, y = up, z = along the line; back = turned round
+  /** Puts parts into the list of a support as [name, matrix], relative to its place on the down track: x = left, y = up, z = along the line; back = turned round. */
+  #hand({ f, list }) {
     const put = (name, x, y = 0, { back = false, scale = 1, z = 0 } = {}) => {
       const d = back ? -1 : 1;
       const m = new Matrix4().makeBasis(new Vector3(f.lx * d * scale, 0, f.lz * d * scale), UP, new Vector3(f.tx * d, 0, f.tz * d));
@@ -138,12 +147,67 @@ export class Catenary {
       list.push([name, m]);
     };
     const spot = (x, y) => new Vector3(f.x + f.lx * x, f.y + y, f.z + f.lz * x);
-    u.wires.push(...tracks.map((q) => ({ t: q.t, s: q.s, contact: spot(q.off + q.lean + q.stagger, q.y + size.contact), messenger: spot(q.off + q.lean * 1.15, q.y + size.messenger) })));
-    const first = tracks[0], last = tracks.at(-1);
     const pole = (name, x, y = 0) => {
       put(name, x, y, { back: x < 0 });
       this.poles.push(spot(x, y));
     };
+    const beam = (stands, y = 0) => {
+      const { bay } = this.size;
+      for (let i = 0; i < stands.length - 1; i++) {
+        const l = stands[i], r = stands[i + 1];
+        put('beam_end', l, y, { back: true });
+        put('beam_end', r, y);
+        const room = l - r - 2 * bay, n = Math.max(1, Math.round(room / bay)), w = room / n;
+        for (let k = 0; k < n; k++) {
+          const x = r + bay + k * w;
+          if (k < n / 2) put('beam_bay', x, y, { scale: w / bay }); else put('beam_bay', x + w, y, { back: true, scale: w / bay });
+        }
+      }
+    };
+    const hang = (tracks, base = 0) => tracks.forEach((q, i) => {
+      const inner = [tracks[i - 1], tracks[i + 1]].filter(Boolean).sort((p, r) => Math.abs(p.off - q.off) - Math.abs(r.off - q.off))[0];
+      const to = inner ? Math.sign(inner.off - q.off) : -1;                // the bracket comes from the middle of the beam
+      const gap = inner ? Math.abs(inner.off - q.off) : 4;
+      const root = q.off + to * (gap < 5 ? gap / 2 : 1.9);
+      put('drop', root, base);
+      const tip = q.off + q.lean + q.stagger, far = (tip - root) * -to;    // from the drop to the wire
+      put('pipe', root, q.y, { back: to > 0, scale: far > 2 ? 1 : (far + 1.35) / 2.6 });
+      put('pull', tip, q.y, { back: far > 2 ? to > 0 : to < 0 });
+    });
+    const wires = (tracks) => tracks.map((q) => ({ t: q.t, s: q.s, contact: spot(q.off + q.lean + q.stagger, q.y + this.size.contact), messenger: spot(q.off + q.lean * 1.15, q.y + this.size.messenger) }));
+    return { put, spot, pole, beam, hang, wires };
+  }
+
+  /** Beams of the depot: they stand on their own ground, apart from those of the main line. */
+  #yard(u, tracks, from, to, base, tower) {
+    const { put, spot, pole, beam, hang, wires } = this.#hand(u);
+    u.wires.push(...wires(tracks));
+    const stands = [to];
+    const parts = Math.round((to - from) / 24);
+    const gaps = tracks.slice(1).map((q, i) => ({ x: (q.off + tracks[i].off) / 2, w: tracks[i].off - q.off })).filter((g) => g.w > 4.5);
+    for (let i = 1; i < parts; i++) {
+      const want = to - (to - from) * i / parts;
+      const best = gaps.filter((g) => stands.at(-1) - g.x > 9 && g.x - from > 9).sort((a, b) => Math.abs(a.x - want) - Math.abs(b.x - want))[0];
+      if (best) stands.push(best.x);
+    }
+    stands.push(from);
+    stands.forEach((x) => pole(tower && x === from ? 'pole_tower' : 'pole_concrete', x, base));
+    beam(stands, base);
+    hang(tracks, base);
+    for (let x = from + 3.2; x < to - 2; x += 12.5) {
+      put('yard_frame', x, base);
+      u.frames.push([-0.6, 0, 0.6].map((d) => spot(x + d, base + this.size.beamHigh + 1.08)));
+    }
+  }
+
+  /** The parts of a support of the main line. */
+  #build(u, { tracks, kind }) {
+    const { size } = this;
+    const { f } = u;
+    const main = tracks.find((q) => q.t === this.line.main), up = tracks.find((q) => q.t.id === 'up');
+    const { put, spot, pole, beam, hang, wires } = this.#hand(u);
+    u.wires.push(...wires(tracks));
+    const first = tracks[0], last = tracks.at(-1);
 
     if (kind === 'arm' || kind === 'slim' || kind === 'lattice') {
       const out = { arm: size.pole, slim: 3.35, lattice: 3.3 }[kind];
@@ -160,7 +224,10 @@ export class Catenary {
     }
 
     if (kind !== 'hang') {
-      const a = first.off + this.#beside(first, 1, u.s), b = last.off - this.#beside(last, -1, u.s);
+      let a = first.off + this.#beside(first, 1, u.s);
+      const mast = this.yards.flat().find((y) => Math.abs(y.s - u.s) < 3 && Math.abs(y.from - a) < 1.5);   // ends at a mast of the depot
+      if (mast) a = mast.from;
+      const b = last.off - this.#beside(last, -1, u.s);
       const stands = [a];
       for (let i = 0; i < tracks.length - 1; i++) {
         const gap = tracks[i].off - tracks[i + 1].off, mid = (tracks[i].off + tracks[i + 1].off) / 2;
@@ -169,30 +236,12 @@ export class Catenary {
       stands.push(b);
       const read = main && this.data.stands[u.s];
       if (read) stands.splice(1, stands.length - 2, ...(read.on ?? read));
-      (read?.on ?? stands).forEach((x) => pole('pole_concrete', x, 0));     // on: the beam juts out beyond its poles
-      for (let i = 0; i < stands.length - 1; i++) {
-        const l = stands[i], r = stands[i + 1];
-        put('beam_end', l, 0, { back: true });
-        put('beam_end', r);
-        const room = l - r - 2 * size.bay, n = Math.max(1, Math.round(room / size.bay)), w = room / n;
-        for (let k = 0; k < n; k++) {
-          const x = r + size.bay + k * w;
-          if (k < n / 2) put('beam_bay', x, 0, { scale: w / size.bay }); else put('beam_bay', x + w, 0, { back: true, scale: w / size.bay });
-        }
-      }
+      (read?.on ?? stands).forEach((x) => { if (!mast || x !== a) pole('pole_concrete', x, 0); });     // on: the beam juts out beyond its poles
+      beam(stands);
       if (main) this.#lines(u, put, spot, 1, a, 0, 'portal', main);
       if (up) this.#lines(u, put, spot, -1, b, 0, 'portal', up);
     }
-    tracks.forEach((q, i) => {
-      const inner = [tracks[i - 1], tracks[i + 1]].filter(Boolean).sort((p, r) => Math.abs(p.off - q.off) - Math.abs(r.off - q.off))[0];
-      const to = inner ? Math.sign(inner.off - q.off) : -1;                // the bracket comes from the middle of the beam
-      const gap = inner ? Math.abs(inner.off - q.off) : 4;
-      const root = q.off + to * (gap < 5 ? gap / 2 : 1.9);
-      put('drop', root, 0);
-      const tip = q.off + q.lean + q.stagger, far = (tip - root) * -to;    // from the drop to the wire
-      put('pipe', root, q.y, { back: to > 0, scale: far > 2 ? 1 : (far + 1.35) / 2.6 });
-      put('pull', tip, q.y, { back: far > 2 ? to > 0 : to < 0 });
-    });
+    hang(tracks);
   }
 
   /** Feeders and other lines on the outer side of the track. */
@@ -262,13 +311,14 @@ export class Catenary {
         add(u, 'dropper', low(k), top(i / n).lerp(top((i + 1) / n), 0.5));
       }
     };
-    this.supports.forEach((u, i) => {
-      const v = this.supports[i + 1];
-      if (!v) return;
+    const between = (u, v) => {
       for (const w of u.wires) {
         const next = v.wires.find((o) => o.t === w.t);
         if (next) span(u, w, next, u.s, v.s);
       }
+      ends(u, v);
+    };
+    const ends = (u, v) => {
       // a side track begins or ends between two supports: its wire comes from the track it leaves
       const join = (here, there, flip) => {
         for (const w of here.wires) {
@@ -283,6 +333,11 @@ export class Catenary {
       };
       join(u, v, false);
       join(v, u, true);
+    };
+    this.supports.forEach((u, i) => {
+      const v = this.supports[i + 1];
+      if (!v) return;
+      between(u, v);
       for (const side of ['L', 'R']) {
         const a = u.side[side], b = v.side[side];
         if (!a || !b) continue;
@@ -296,6 +351,31 @@ export class Catenary {
         }
       }
     });
+    const done = new Set();
+    for (const yard of this.yards) {
+      const all = [...this.yards.flat(), ...this.supports].filter((u) => u.s > yard[0].s - 95 && u.s < yard.at(-1).s + 95).sort((a, b) => a.s - b.s);
+      const inner = new Set(yard);
+      for (const t of new Set(yard.flatMap((u) => u.wires.map((w) => w.t)))) {
+        const own = all.map((u) => ({ u, w: u.wires.find((w) => w.t === t) })).filter((q) => q.w);
+        own.forEach(({ u, w }, i) => {                                     // from one support that holds this track to the next, whosever it is
+          const next = own[i + 1];
+          if (!next || !(inner.has(u) || inner.has(next.u)) || done.has(w)) return;
+          done.add(w);
+          span(u, w, next.w, u.s, next.u.s);
+        });
+      }
+      yard.forEach((u, i) => {
+        const v = yard[i + 1];
+        if (!v) return;
+        ends(u, v);
+        u.frames.forEach((f, k) => v.frames[k]?.forEach((q, j) => {
+          const p = f[j], sag = 0.5 * (p.distanceTo(q) / 50) ** 2;
+          if (Math.abs(q.clone().sub(p).dot(new Vector3(u.f.lx, 0, u.f.lz))) > 9) return;
+          const at = (e) => { const r = p.clone().lerp(q, e); r.y -= 4 * sag * e * (1 - e); return r; };
+          for (let e = 0; e < 4; e++) add(u, 'line', at(e / 4), at((e + 1) / 4));
+        }));
+      });
+    }
     this.thick = thick;
   }
 

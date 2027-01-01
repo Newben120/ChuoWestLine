@@ -125,7 +125,10 @@ def town(part, parts):
     roadtree = STRtree(roads)
     halls = [(p['body'][0], p['body'][1]) for st in section['stations'] for p in st['platforms']]
     chunks, stats, skipped = {}, {}, {'far': 0, 'rail': 0, 'shape': 0}
+    own = set(json.load(open(os.path.join(HERE, '..', 'data', 'structures.json')))['ownBuildings']['ids'])
     for b in town['bldg']:
+        if b.get('id') in own:                                            # modelled by hand in blender/sets
+            continue
         ring = b['ring']
         d, i = near.query(ring)
         dist = d.min()

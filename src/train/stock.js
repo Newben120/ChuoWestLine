@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'meshoptimizer';
 
 const GLOW = { head: new Color(3.2, 2.62, 1.66), tail: new Color(1.5, 0.05, 0.03), side: new Color(1.15, 0.04, 0.017) };
 const STRIDE = 20;
-const FAR_ROOM = 40;
+const FAR_ROOM = 90;
 
 const VERTEX = `
 attribute vec4 finish;
@@ -111,6 +111,7 @@ export class Stock {
       const m = new InstancedMesh(farCar(c.length, i, this.cars.length * 4), skin, FAR_ROOM);
       m.count = 0;
       m.frustumCulled = false;
+      m.castShadow = m.receiveShadow = true;
       this.far.add(m);
     });
   }

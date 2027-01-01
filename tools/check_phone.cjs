@@ -1,8 +1,8 @@
 // The page as on a phone: how much memory it takes while the visitor walks along a train, how fast one walks, whether taps arrive.
 // npx vite build --minify false --outDir build/dist-raw && (cd build/dist-raw && python3 -m http.server 4174)
-// node tools/check_phone.cjs http://localhost:4174/ [memory | walk | walk 1 | walk 2 (every other platform)]     needs Playwright with Chromium
+// AT='t=13:10:00&at=神領' STAND=13880,13900,13920 looks at another place.  node tools/check_phone.cjs http://localhost:4174/ [memory | walk | walk 1 | walk 2 (every other platform)]     needs Playwright with Chromium
 const { chromium } = require('playwright'), fs = require('fs');
-const [url = 'http://localhost:4174/', what = 'memory', part = ''] = process.argv.slice(2), q = 't=13:25:35&at=千種', full = '';
+const [url = 'http://localhost:4174/', what = 'memory', part = ''] = process.argv.slice(2), q = process.env.AT ?? 't=13:25:35&at=千種', full = '';
 const hook = () => {
   const M = window.__mem = { buf: new Map(), tex: new Map(), rb: new Map(), peak: 0, ups: 0 };
   const P = WebGL2RenderingContext.prototype, wrap = (n, f) => { const o = P[n]; P[n] = function (...a) { f(this, a); return o.apply(this, a); }; };
@@ -83,7 +83,7 @@ const renderers = () => fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d)).f
   if (what === 'walk') { console.log(await p.evaluate(walk, Number(part))); clearInterval(timer); await b.close(); return; }
   await say('first');
   await p.waitForTimeout(8000); await say('settled', true);
-  for (const s of [868, 888, 908]) { await p.evaluate((s) => { app.walker.stand('千種', '1-2', s); app.walker.f = 0.2; }, s); await p.waitForTimeout(6500); await say('at ' + s, true); }
+  for (const s of (process.env.STAND ?? '868,888,908').split(',').map(Number)) { await p.evaluate((s) => { app.walker.stand(...(s > 1500 ? ['神領', 'down'] : ['千種', '1-2']), s); app.walker.f = 0.2; }, s); await p.waitForTimeout(6500); await say('at ' + s, true); }
   await p.waitForTimeout(3000); await say('end', true);
   clearInterval(timer); await b.close();
 })();

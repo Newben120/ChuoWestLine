@@ -10,6 +10,7 @@ import timetable from '../../data/timetable.json';
 import formationData from '../../vendor/k20/data/formation.json';
 import displays from '../../vendor/k20/data/displays.json';
 import dimensions from '../../vendor/k20/data/dimensions.json';
+import depot from '../../data/depot.json';
 import interior from '../../vendor/k20/data/interior.json';
 import { loadFormation, loadSaloon } from '../../vendor/k20/vehicle/index.js';
 import { Ground } from '../line/ground.js';
@@ -29,6 +30,7 @@ import { Structures } from '../line/structures.js';
 import { Signals } from '../train/signals.js';
 import { Conductor, Driver } from '../train/crew.js';
 import { Fleet, Hero } from '../train/fleet.js';
+import { Parked } from '../train/parked.js';
 import { Stock } from '../train/stock.js';
 import { plans, seconds } from '../train/timetable.js';
 import { Surroundings } from './ambience.js';
@@ -153,10 +155,11 @@ class App {
       line: this.line, signals: this.signals, stocks: new Map(stocks.map((s) => [s.id, s])), hero: this.hero, displays, motion: interior.doorway.motion,
       plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
     });
+    this.parked = new Parked(this.line, this.fleet.stocks, depot, interior.doorway.motion, this.coarse ? { near: 30, most: 3 } : { near: 52, most: 8 });
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
     this.boards = new Boards(scenery.sets);
     this.pits = new Pits(scenery.sets, ground.group);
-    this.world.add(this.boards.group, this.pits.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group);
+    this.world.add(this.boards.group, this.pits.group, ground.group, town.group, this.yards.group, this.rails.group, this.structures.group, scenery.group, this.catenary.group, this.signage.group, this.fleet.group, this.parked.group);
     this.crew = { front: [new Driver(), new Conductor()], rear: [new Driver(), new Conductor()] };
     this.walker = new Walker(this.structures, this.line, scenery.sets);
     this.rider = new Rider(interior, dimensions.side);
@@ -426,6 +429,7 @@ class App {
     const ride = pose && { service: this.service, unit: pose.unit };
     const steps = this.still ? 1 : this.pace;
     for (let i = 0; i < steps; i++) this.fleet.update(this.still ? 0 : dt, cameras.eye, ride);
+    this.parked.update(this.still ? 1 : dt, cameras.eye);
     this.#cab(dt);
     if (cameras.id === 'walk') this.#through();
     const { eye } = cameras.update(dt), now = inside();

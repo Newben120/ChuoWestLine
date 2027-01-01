@@ -128,6 +128,43 @@ def lattice_pole(far):
     return p
 
 
+def tower_pole(far):
+    """Square mast of angle steel, 0.6 m wide, that carries the beams of the depot at Jinryo (photographs 2011, 2021)."""
+    p = Part('pole_tower' + ('_far' if far else ''))
+    foot, top, h = -0.9, HIGH + 0.35, 0.3
+    corner = lambda k: ((-1, -1), (1, -1), (1, 1), (-1, 1))[k % 4]
+    for k in range(4):
+        x, z = corner(k)
+        angle(p, (x * h, foot, z * h), (x * h, top, z * h), 0.085, STEEL, far, face=(-x, 0, 0))
+    n = 8 if far else 13
+    for i in range(n):
+        y0, y1 = foot + (top - foot) * i / n, foot + (top - foot) * (i + 1) / n
+        for k in range(4):
+            (x0, z0), (x1, z1) = corner(k), corner(k + 1)
+            out = ((x0 + x1) / 2, 0, (z0 + z1) / 2)
+            angle(p, (x0 * h, y0, z0 * h), (x1 * h, y1, z1 * h), 0.05, STEEL, far, face=out)
+            if not far:
+                angle(p, (x1 * h, y0, z1 * h), (x0 * h, y1, z0 * h), 0.05, STEEL, face=out)
+    p.box((0, top + 0.04, 0), (0.66, 0.08, 0.66), STEEL, taper=(0.4, 0.4))
+    for s in (-1, 1):
+        p.box((0, 2.35, s * (h + 0.03)), (0.34, 0.34, 0.02), 'plastic_orange')
+    if not far:
+        p.box((0, foot + 0.35, 0), (1.0, 0.5, 1.0), 'concrete', bevel=0.02)
+    return p
+
+
+def yard_frame(far):
+    """Wide frame on a beam of the depot: three strings of discs for the lines that run along the tracks."""
+    p = Part('yard_frame' + ('_far' if far else ''))
+    w, top = 1.2, HIGH + 1.45
+    for s in (-1, 1):
+        angle(p, (s * w, HIGH, 0.02), (s * w, top, 0.02), 0.075, STEEL, far)
+    angle(p, (-w, top, 0.02), (w, top, 0.02), 0.075, STEEL, far)
+    for s in (-1, 0, 1):
+        disc_insulator(p, (s * 0.6, top - 0.02, 0.05), 2, far)
+    return p
+
+
 def beam_bay(far):
     """One bay of the truss beam, 0 <= x <= bay, the diagonal rising to the left."""
     p = Part('beam_bay' + ('_far' if far else ''))
@@ -274,5 +311,5 @@ def feeder_low(far):
 
 
 def build():
-    makers = [concrete_pole, slim_pole, lattice_pole, beam_bay, beam_end, drop, pipe, pull, cantilever, arm_pull, crossarm, feeder_frame, feeder_arm, feeder_low]
+    makers = [concrete_pole, slim_pole, lattice_pole, tower_pole, yard_frame, beam_bay, beam_end, drop, pipe, pull, cantilever, arm_pull, crossarm, feeder_frame, feeder_arm, feeder_low]
     return [m(far).finish() for m in makers for far in (False, True)]

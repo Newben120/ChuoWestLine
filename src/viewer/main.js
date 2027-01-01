@@ -154,7 +154,7 @@ class App {
     restSigns(formation.displays);
     this.ground = ground;
     ground.send = (t) => this.renderer.initTexture(t);
-    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, d.rails, this.line.decks, this.line.slabs);
+    this.rails = new Rails([...this.line.tracks.values()], this.line.beds, parts, trackSpec, d.rails, this.line.decks, this.line.slabs);
     this.scenery = scenery;
     this.town = town;
     this.yards = await Yards.load(BASE, town.looks, ground, (x, z, r) => this.line.near(x, z, r), d.yards);
@@ -253,13 +253,7 @@ class App {
     else this.walker.stand(at ?? '千種', query.get('platform') ?? undefined, query.has('s') ? Number(query.get('s')) : undefined);
     if (query.has('yaw')) this.walker.look.yaw = Number(query.get('yaw'));
     this.cameras.use('walk');
-    if (query.has('eye')) {                                                    // ?eye=4395,22,-7&to=4425,0,-1: along the down track, to the left, above rail level
-      const place = (text) => {
-        const [s, off, up] = text.split(',').map(Number), p = this.line.main.at(s), l = Math.hypot(p.tx, p.tz);
-        return new Vector3(p.x + p.tz / l * off, p.y + up, p.z - p.tx / l * off);
-      };
-      this.cameras.fixed = { eye: place(query.get('eye')), to: place(query.get('to')), fov: Number(query.get('fov') ?? 50) };
-    }
+    if (query.has('eye')) this.look(query.get('eye'), query.get('to'), Number(query.get('fov') ?? 50));
     if (!no && !query.has('view')) return;
     const service = this.fleet.services.find((s) => s.run.no === no) ?? this.fleet.services.find((s) => s.run.stock === 'k20');
     if (service && query.has('u')) service.put(Number(query.get('u')), Number(query.get('v') ?? 80));
@@ -425,6 +419,15 @@ class App {
   get lead() {
     const { consist, dir } = this.service;
     return { pose: dir > 0 ? consist.cars[0] : consist.cars.at(-1), back: dir < 0 };
+  }
+
+  /** A fixed camera for pictures: '4395,22,-7' = along the down track, to the left, above rail level. */
+  look(eye, to, fov = 50) {
+    const place = (text) => {
+      const [s, off, up] = text.split(',').map(Number), p = this.line.main.at(s), l = Math.hypot(p.tx, p.tz);
+      return new Vector3(p.x + p.tz / l * off, p.y + up, p.z - p.tx / l * off);
+    };
+    this.cameras.fixed = { eye: place(eye), to: place(to), fov };
   }
 
   /** What one can do here. @returns {{label: string, act: () => void}[]} */

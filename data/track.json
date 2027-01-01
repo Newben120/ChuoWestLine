@@ -6,6 +6,7 @@
   "50N": { "height": 153, "foot": 127, "head": 65, "web": 15, "footEdge": 12, "headDepth": 49, "confidence": "確認済み" }
  },
  "pad": 10,
+ "red": {"note": "砂利が赤茶の線。春日井の貨物側線と旧3番線の跡 (k_kasugai-17、k_kasugai-21、a_kasugai-7 2016-10-30)", "tracks": ["t041", "t046", "t047", "t045_bed"]},
  "kinds": {
   "main": { "rail": "60", "sleeper": "pc", "pitch": 595, "confidence": "推定" },
   "side": { "rail": "50N", "sleeper": "wood", "pitch": 660, "confidence": "推定" }

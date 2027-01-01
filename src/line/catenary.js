@@ -100,15 +100,18 @@ export class Catenary {
         const at = found.findIndex((q) => q.t === t);
         if (at < 0) return [];
         let i = at, j = at;
-        while (i > 0 && found[i - 1].off - found[i].off < this.#reach(found[i - 1], found[i], s)) i -= 1;
-        while (j < found.length - 1 && found[j].off - found[j + 1].off < this.#reach(found[j], found[j + 1], s)) j += 1;
+        const reach = (a, b) => (kind === 'hang' ? CLUSTER : this.#reach(a, b, s));
+        while (i > 0 && found[i - 1].off - found[i].off < reach(found[i - 1], found[i])) i -= 1;
+        while (j < found.length - 1 && found[j].off - found[j + 1].off < reach(found[j], found[j + 1])) j += 1;
         return one(found.slice(i, j + 1), lead);
       };
       const groups = [beam(main)];
       if (!groups[0].some((q) => q.t === up)) groups.push(beam(up));
+      const other = line.tracks.get(data.wide.beside[s]);
+      if (other) groups.push(Object.assign(beam(other), { apart: true }));
       return {
         s, n, f, low: data.low.ranges.some(([a, b]) => s > a && s < b), side: { L: null, R: null }, list: [], wires: [], home: new Vector3(f.x, f.y, f.z),
-        groups: groups.filter((g) => g.length).map((g) => ({ tracks: g, kind: g.every(lead) || kind === 'hang' ? kind : 'portal' })),
+        groups: groups.filter((g) => g.length).map((g) => ({ tracks: g, kind: !g.apart && (g.every(lead) || kind === 'hang') ? kind : 'portal' })),
       };
     });
     this.yards = data.yards.map((yard) => yard.supports.map(([s, from, to, base, tower], n) => {
@@ -127,7 +130,8 @@ export class Catenary {
     for (const station of this.line.section.stations) for (const p of station.platforms) {
       if (s > p.body[0] - 25 && s < p.body[1] + 25 && p.kind === 'island') return 26;
     }
-    return a.off * b.off <= 0 && Math.min(Math.abs(a.off), Math.abs(b.off)) < 0.1 ? 26 : CLUSTER;
+    const wide = this.data.wide.ranges.find(([p, q]) => s >= p && s <= q)?.[2] ?? CLUSTER;
+    return a.off * b.off <= 0 && Math.min(Math.abs(a.off), Math.abs(b.off)) < 0.1 ? 26 : wide;
   }
 
   /** Room for a pole beside the outermost track. */

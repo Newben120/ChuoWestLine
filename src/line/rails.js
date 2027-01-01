@@ -126,11 +126,13 @@ class Places {
 }
 
 export class Rails {
-  /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones @param {Map<Track, number[][]>} [decks] ranges of bridges without ballast and sleepers @param {Map<Track, number[][]>} [slabs] ranges without ballast only */
-  constructor(tracks, parts, spec, detail, decks = new Map(), slabs = new Map()) {
+  /** @param {Track[]} laid @param {Track[]} beds ballast without a track @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones @param {Map<Track, number[][]>} [decks] ranges of bridges without ballast and sleepers @param {Map<Track, number[][]>} [slabs] ranges without ballast only */
+  constructor(laid, beds, parts, spec, detail, decks = new Map(), slabs = new Map()) {
     this.group = new Group();
     this.group.name = 'rails';
+    const tracks = [...laid, ...beds];
     this.tracks = tracks;
+    this.red = new Set(spec.red.tracks);
     this.reach = detail;
     this.edge = { fine: { value: detail.fine }, stones: { value: detail.stones } };
     this.shelves = parts.track.ballast;
@@ -170,6 +172,7 @@ export class Rails {
     this.loose = pool(['stones_a', 'stones_b'], this.edge.stones, detail.room[1]);
     const turnouts = plan(new Map(tracks.map((t) => [t.id, t])));
     this.gaps = gaps(turnouts);
+    for (const t of beds) this.gaps.set(t, Object.fromEntries([1, -1, 'sleepers'].map((k) => [k, [[-1, t.length + 1]]])));
     for (const [map, kinds] of [[decks, ['sleepers', 'ballast']], [slabs, ['ballast', 'stones']]]) for (const [t, ranges] of map) {
       if (!ranges.length) continue;
       if (!this.gaps.has(t)) this.gaps.set(t, {});
@@ -241,7 +244,7 @@ export class Rails {
     const some = (list) => list.filter((_, i) => i % 5 === 0 || i === list.length - 1), half_ = (list) => list.filter((_, i) => i % 2 === 0);
     const step = t.kind === 'main' ? 4 : 5;
     const add = (geometry, name) => parts[name].push(geometry);
-    const old = t.kind === 'main' ? 1 : 0.86;
+    const old = t.kind === 'main' ? 1 : 0.86, red = this.red.has(t.id);
     const shelf = this.shelves[t.kind];
     const wide = [...shelf.map(([x, y]) => [x, y]).reverse(), ...shelf.slice(1).map(([x, y]) => [-x, y])];
     const forks = this.gaps.get(t)?.wide ?? [];
@@ -268,7 +271,7 @@ export class Rails {
       const paint = (k, d) => {
         const v = DUST[Math.min(k, 9)] * old * (0.94 + 0.06 * Math.sin(d * 0.11 + k)) * 1.12;
         const rusty = k > 1 && k < 7;
-        return [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
+        return red ? [v * 1.02, v * 0.84, v * 0.74] : [v, v * (rusty ? 0.93 : 0.985), v * (rusty ? 0.84 : 0.965)];
       };
       add(thin ? sweep(some(secs), half_(wide), { sharp: false, tile: TILE, rows: some(rows).map(half_), paint: (k, d) => paint(k * 2, d) }) : sweep(secs, wide, { sharp: false, tile: TILE, rows, paint }), 'ballast');
     }

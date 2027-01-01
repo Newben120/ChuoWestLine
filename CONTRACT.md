@@ -53,7 +53,7 @@
 ## データ
 | ファイル | 内容 | 作り方 |
 |---|---|---|
-| `data/route.json` | 線路。`tracks[]` の `id`、`kind` (main / side)、`length`、等間隔の `x, y, z`、本線の `cant` (mm、正 = 中津川へ向かって右のレールが高い)、`bridges`、`covered` (`[始, 終]`)、側線の `from`、`to` (`[つながる線路, その線路での距離, 向き]`) | `tools/build_route.py` |
+| `data/route.json` | 線路。`tracks[]` の `id`、`kind` (main / side)、`length`、等間隔の `x, y, z`、本線の `cant` (mm、正 = 中津川へ向かって右のレールが高い)、`bridges`、`covered` (`[始, 終]`)、側線の `from`、`to` (`[つながる線路, その線路での距離, 向き]`)。`beds[]` は線路を外した跡の砂利だけ。地図と違う所は道具の中の `GONE`、`BEDS`、`MORE` で直す | `tools/build_route.py` |
 | `data/section.json` | 駅、ホーム、列車の通り道 (`paths`) | 手で書く |
 | `data/operation.json` | ブレーキ、加速、速度制限、乗務員 | 手で書く |
 | `data/signals.json` | 信号機、停止位置目標、標識、地上子。`given` を直し、`made` は道具が書く | `tools/build_signals.py` |

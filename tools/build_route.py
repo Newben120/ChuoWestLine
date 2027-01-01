@@ -160,6 +160,17 @@ for i, c in enumerate(sorted(net.chains(rest), key=lambda c: D.project(Point(c['
     todo.append(c)
     for node in c['nodes'][1:-1]:
         host.setdefault(node, c['id'])
+# by hand, where the map differs from March 2020 (notes/signals.md 6, notes/stations_east.md 2.2): the old track 3 of Kasugai has gone but for its
+# ballast, and the map lacks the crossover under the road bridge east of Chikusa
+GONE = {'t045', 't048'}
+BEDS = {'t045': (32, 24)}           # what is left out at the ends, where others lie on the same ballast
+MORE = [('t115', 'down', 1112.0, 'up', 1146.0)]
+pos = dict(enumerate(pos))
+for ident, one, a, two, b in MORE:
+    ends = [M[one].interpolate(a).coords[0], M[two].interpolate(M[two].project(D.interpolate(b))).coords[0]]
+    for k, (name, p) in enumerate(zip((one, two), ends)):
+        pos[f'{ident}{k}'], host[f'{ident}{k}'] = p, name
+    todo.append({'id': ident, 'pts': ends, 'start': f'{ident}0', 'end': f'{ident}1', 'nodes': [f'{ident}0', f'{ident}1'], 'codes': [(None, LineString(ends).length)]})
 LEAD, SWING = 12.0, 10.0            # the map draws a switch as a corner; the real curve starts about SWING metres before it
 
 
@@ -263,7 +274,14 @@ for t in tracks[2:]:                                    # a track comes after th
         k = np.argmax(u >= keep) if end == 0 else len(u) - 1 - np.argmax(u[::-1] >= keep)
         delta += np.where(u <= keep, other - y, (other - y)[k]) * w
     t['y'] = [round(float(v), 3) for v in y + delta]
-tracks[2:] = sorted(tracks[2:], key=lambda t: t['id'])
+tracks[2:] = sorted((t for t in tracks[2:] if t['id'] not in GONE), key=lambda t: t['id'])
+beds = []
+for ident, ends in BEDS.items():
+    t = byid[ident]
+    step = t['length'] / (len(t['x']) - 1)
+    a, b = (int(round(v / step)) for v in ends)
+    cut = {k: t[k][a:len(t[k]) - b] for k in 'xzy'}
+    beds.append({'id': f'{ident}_bed', 'kind': 'side', 'length': round(step * (len(cut['x']) - 1), 2), **cut, 'bridges': [], 'covered': []})
 
 names = ['千種', '大曽根', '新守山', '勝川', '春日井', '神領', '高蔵寺']
 spans = []
@@ -290,7 +308,7 @@ json.dump({
     'crs': 'EPSG:6675', 'origin': {'E': geo.E0, 'N': geo.N0}, 'source': ['G1', 'G2', 'G3'],
     'note': 'x = 東, z = 南, y = 標高 (レール面)。down = 下り本線 (中津川方面)。s は下り本線の西端からの距離。',
     'stations': [{'name': nm, 's': [round(a, 1), round(b, 1)]} for nm, (a, b) in zip(names, halls)],
-    'tracks': tracks,
+    'tracks': tracks, 'beds': beds,
 }, open(OUT, 'w'), ensure_ascii=False, separators=(',', ':'))
 
 grade = np.gradient(rail, s) * 1000

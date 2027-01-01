@@ -9,6 +9,7 @@ export class Line {
     this.operation = operation;
     this.tracks = new Map(route.tracks.map((t) => [t.id, new Track(t)]));
     this.paths = new Map(Object.entries(section.paths).filter(([, v]) => Array.isArray(v)).map(([id, pieces]) => [id, new Path(this.tracks, pieces)]));
+    this.beds = route.beds.map((t) => new Track(t));                       // ballast where a track used to lie
     this.main = this.tracks.get('down');
     this.built = this.#ranges(structures, (s) => [s.from, s.to]);
     this.own = new Set(Object.values(structures.sets).map((s) => s.station).filter(Boolean));       // stations built as a set

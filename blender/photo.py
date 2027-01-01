@@ -410,14 +410,15 @@ def exposure(a):
     y, x = np.mgrid[-1:1:HIGH * 1j, -1:1:WIDE * 1j]
     weigh = np.exp(-(x * x + y * y) * 0.9)
     mean = (light * weigh).sum() / weigh.sum()
-    gain = float(flags.get('exposure', 0)) + np.clip((math.log2(0.3) - mean) * 0.75, -0.6, 1.9)
+    bright = np.percentile(light[::4, ::4], 88)                                          # what lies in the sun keeps its marks, even from inside a dark cab
+    gain = float(flags.get('exposure', 0)) + min(np.clip((math.log2(0.3) - mean) * 0.75, -0.6, 1.9), max(math.log2(0.78) - bright, -0.6) + 0.5)
     r = WIDE // 14                                                                     # large parts, kept apart at their edges
     m, v = blur(light, r), blur(light * light, r)
     v = np.maximum(v - m * m, 0)
     k = v / (v + 0.35)
     part = blur(k, r) * light + blur((1 - k) * m, r)
     say(f'exposure {gain:+.2f}')
-    return a * np.exp2(gain + np.clip((mean - part) * 0.22, -0.55, 0.8))[..., None]
+    return a * np.exp2(gain + np.clip((mean - part) * 0.3, -0.75, 1.0))[..., None]
 
 
 def develop(s, a):

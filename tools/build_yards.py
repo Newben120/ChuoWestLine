@@ -37,6 +37,24 @@ def clean(rings):
     return p if p.is_valid else p.buffer(0)
 
 
+def crossings(route):
+    """The ways over the level crossings, kept free."""
+    d = next(t for t in route['tracks'] if t['id'] == 'down')
+    x, z = np.array(d['x']), np.array(d['z'])
+    at = np.arange(len(x)) * d['length'] / (len(x) - 1)
+    tx, tz = np.gradient(x), np.gradient(z)
+
+    def point(s, off):
+        px, pz, dx, dz = (np.interp(s, at, v) for v in (x, z, tx, tz))
+        l = math.hypot(dx, dz)
+        return px + dz / l * off, pz - dx / l * off
+    out = []
+    for c in json.load(open(os.path.join(HERE, '..', 'data', 'crossings.json')))['list']:
+        half, (a, b) = c['width'] / 2 + 1.3, (c['ends'][0] + 7, c['ends'][1] - 7)
+        out.append(Polygon([point(c['s'] + c['skew'] * o + q, o) for o, q in ((a, -half), (b, -half), (b, half), (a, half))]))
+    return out
+
+
 def prepare():
     global plots, plottree, roads, roadtree, houses, housetree, tracks, view, lanes
     town = pickle.load(open(os.path.join(CACHE, 'plateau', 'town.pkl'), 'rb'))
@@ -45,7 +63,7 @@ def prepare():
     near = lambda r, d: tracks.query(r[0][:: max(1, len(r[0]) // 6)])[0].min() < d
     plots = [(c, clean(r)) for c, r in town['luse'] if c != '215' and near(r, 700)]
     roads = [clean(r) for _, r in town['tran'] if near(r, 700)]
-    houses = [clean([b['ring']]) for b in town['bldg'] if near([b['ring']], 700)]
+    houses = [clean([b['ring']]) for b in town['bldg'] if near([b['ring']], 700)] + crossings(route)
     plottree, roadtree, housetree = STRtree([p for _, p in plots]), STRtree(roads), STRtree(houses)
     view = Ortho(os.path.join(CACHE, 'ortho'), 0, 0, 0, 0)
     # middle lines of the roads, joined over the edges of the map tiles

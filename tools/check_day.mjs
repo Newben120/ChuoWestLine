@@ -1,10 +1,11 @@
 // Runs the trains of a day without pictures: do they keep their times, and does any stand or run where another one is?
-// node tools/check_day.mjs weekday 5:30 8:00
+// node tools/check_day.mjs weekday 5:30 8:00        SHUT=12327: when this crossing is closed
 import { readFileSync } from 'node:fs';
 import { Line } from '../src/line/line.js';
 import { Consist } from '../src/train/consist.js';
 import { Service } from '../src/train/service.js';
 import { Signals } from '../src/train/signals.js';
+import { Crossings } from '../src/train/crossings.js';
 import { clock, plans, seconds } from '../src/train/timetable.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url)));
@@ -26,6 +27,8 @@ const start = (plan, consist) => {
   return s;
 };
 const signals = process.argv[5] === 'free' ? null : new Signals(line, json('data/signals.json').made.signals);
+const crossings = new Crossings(line, json('data/crossings.json'));
+const shut = crossings.list.map((c) => ({ c, closed: [], lead: Infinity, slow: 0, bad: 0 }));
 const waits = new Map();
 const late = [], hits = new Map(), running = [];
 const approach = (plan) => {
@@ -56,6 +59,21 @@ for (let now = t0; now < t1 + 1500 && (now < t1 || running.length); now += STEP)
     if (next) { const f = start(next, s.consist); f.stand(0, now); running.push(f); begun.add(next.run.no); }
   }
   signals?.update(running, now);
+  crossings.update(running, now, STEP);
+  for (const q of shut) {                                                 // are the arms down before a train comes, and for how long?
+    const { c } = q;
+    if (Math.max(c.arm, c.late) > 0) q.down = null; else q.down ??= now;
+    if (c.rings) q.from ??= now; else if (q.from) { q.closed.push(now - q.from); if (process.env.SHUT === c.id) console.log(c.id, clock(q.from, true), clock(now, true)); q.from = null; }
+    for (const s of running) {
+      const u = s.crossings?.[crossings.list.indexOf(c)], half = c.width / 2;
+      if (u == null || s.train.u < u - half || s.train.u - s.consist.total > u + half) continue;
+      if (q.down === null) { q.bad += 1; continue; }
+      if ((q.met ??= new Set()).has(s)) continue;
+      q.met.add(s);
+      const lead = now - q.down;
+      if (q.closed.length + (q.from ? 1 : 0) > 1) q.lead = Math.min(q.lead, lead);
+    }
+  }
   for (const s of running) if (s.held && s.phase === 'checking' || s.phase === 'running' && s.train.speed < 1 && s.train.going && s.train.u < s.signalWay?.on[s.given]?.u && s.train.u > s.signalWay.on[s.given].u - 60) { const k = `${s.run.no} ${s.signalWay.on[s.given].sig.id}`; waits.set(k, (waits.get(k) ?? 0) + STEP); }
   if (process.env.TRACE && now % 10 === 0 && now < t0 + 60 * Number(process.env.TRACE)) console.log(clock(now, true), running.map((s) => `${s.run.no} ${s.dir > 0 ? '+' : '-'}${s.pathId.split('+').slice(1)} u${s.train.u.toFixed(0)} v${s.train.speed.toFixed(0)} ${s.phase.slice(0, 5)} stop${s.next?.u.toFixed(0)} sig ${s.signalWay?.on[s.given]?.sig.id}${s.held ? ' held' : ''}${s.waitsFor ? ` for ${s.waitsFor.run.no}` : ''}`).join(' | '));
   if (now % 2) continue;
@@ -81,3 +99,4 @@ const v = late.map((l) => l[0]).sort((a, b) => a - b);
 console.log(day, from, to, 'stops', v.length, 'late: median', v[v.length >> 1]?.toFixed(0), '95%', v[Math.floor(v.length * 0.95)]?.toFixed(0), 'worst', late.slice(0, 6).map((l) => `${l[1]} ${l[2]} ${l[0].toFixed(0)}`).join(', '), '| early', late.slice(-2).map((l) => `${l[1]} ${l[2]} ${l[0].toFixed(0)}`).join(', '));
 for (const [k, h] of hits) console.log('  overlap', k, JSON.stringify(h));
 console.log('  stood before a signal at stop (s):', [...waits].filter(([, t]) => t > 2).map(([k, t]) => `${k} ${t.toFixed(0)}`).join(', ') || 'none');
+for (const { c, closed, lead, bad } of shut) console.log(`踏切 ${c.id}: ${closed.length}回、平均 ${Math.round(closed.reduce((a, b) => a + b, 0) / closed.length)}秒、最長 ${Math.round(Math.max(...closed))}秒、閉まってから列車まで最短 ${Math.round(lead)}秒${bad ? `、開いたまま ${bad}` : ''}`);

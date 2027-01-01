@@ -1094,6 +1094,136 @@
    ]
   ]
  },
+ "crossing_10281": {
+  "origin": [
+   -933.72,
+   18.75,
+   384.86
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_10479": {
+  "origin": [
+   -753.88,
+   19.14,
+   302.71
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_11670": {
+  "origin": [
+   298.32,
+   21.8,
+   -250.79
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_12327": {
+  "origin": [
+   847.32,
+   27.5,
+   -608.62
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_15125": {
+  "origin": [
+   3193.29,
+   34.71,
+   -2134.73
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_15536": {
+  "origin": [
+   3572.64,
+   36.94,
+   -2290.8
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_9254": {
+  "origin": [
+   -1867.93,
+   19.6,
+   811.32
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_9301": {
+  "origin": [
+   -1825.52,
+   19.63,
+   791.74
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_9450": {
+  "origin": [
+   -1689.8,
+   19.12,
+   730.02
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
+ "crossing_9846": {
+  "origin": [
+   -1329.24,
+   18.64,
+   565.49
+  ],
+  "levels": [
+   45,
+   250,
+   3000
+  ],
+  "picture": false
+ },
  "cutting": {
   "origin": [
    -4473.32,

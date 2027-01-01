@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { Ambience } from './ambience.js';
+import { Bells } from './bells.js';
 import { makeSlide, makeSteps } from './steps.js';
 
 // Doors (recordings of the set K20, 211-5000-Tokai), the signal to start (recording given by the user) and, as stand-ins made from
@@ -10,6 +11,7 @@ const FILES = { open: 'k20/sound/door_open.mp3', close: 'k20/sound/door_close.mp
 export class Sound {
   constructor(base) {
     this.base = base;
+    this.beat = 0.46;
     this.on = true;
     const wake = () => {
       if (!this.on) return;
@@ -44,6 +46,7 @@ export class Sound {
     this.steps = makeSteps(c);
     this.slides = [makeSlide(c, false), makeSlide(c, true)];
     this.air = new Ambience(c, this.out);
+    this.bells = new Bells(c, this.out, this.beat);
   }
 
   setOn(on) {
@@ -91,6 +94,11 @@ export class Sound {
     if (!this.on || !this.air || this.context.state !== 'running') return;
     this.air.settle(place);
     this.air.update(dt, air);
+  }
+
+  /** Alarms of the level crossings. @see Bells.update */
+  crossings(...how) {
+    if (this.on && this.bells && this.context.state === 'running') this.bells.update(...how);
   }
 
   /** @param {number} speed km/h @param {number} distance @param {boolean} inside */

@@ -1,5 +1,6 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { left } from '../line/track.js';
+import { Feet } from './feet.js';
 import { Input } from './input.js';
 
 const UP = new Vector3(0, 1, 0);
@@ -23,14 +24,14 @@ export class Cameras {
       out: { label: '外', update: () => this.#orbit() },
       cab: { label: '前面展望', room: 'cab', update: () => this.#seat(app.lead, [-0.86, 2.68, 8.93], 0.03, -0.06, 56) },
       desk: { label: '運転台', room: 'cab', update: () => this.#seat(app.lead, [0.56, 2.9, 8.36], 0.13, -0.24, 62) },
-      window: { label: '車窓', room: 'saloon', update: () => this.#seat(app.seat, [0.72, 2.62, -0.05], Math.PI / 2, -0.05, 62) },
+      window: { label: '車内', room: 'saloon', update: () => this.#ride() },
       side: { label: '線路際', update: () => this.#side() },
       top: { label: '上空', update: () => this.#top() },
     };
     this.fixed = null;                                                     // { eye, to, fov } on the line: a camera anywhere, for pictures
     this.input = new Input(element, {
-      walks: () => this.id === 'walk' && !this.fixed,
-      walk: (right, ahead) => { app.walker.stick = [right, ahead]; },
+      walks: () => this.onFoot && !this.fixed,
+      walk: (right, ahead) => { Feet.stick = [right, ahead]; },
       turn: (x, y) => this.turn(x, y),
       zoom: (f) => this.zoom(f),
       tap: (x, y) => this.#tap(x, y),
@@ -43,9 +44,16 @@ export class Cameras {
     Object.assign(this.look, { yaw: 0, pitch: 0, zoom: 1 });
     this.spot = null;
     this.heading = this.lift = undefined;
-    this.app.walker.active = this.id === 'walk';
+    Feet.walking = this.id === 'walk' || this.id === 'window';
     this.changed(this.id);
   }
+
+  /** The feet that carry the visitor, or null where he only looks on. @returns {import('./feet.js').Feet | null} */
+  get feet() {
+    return this.id === 'walk' ? this.app.walker : this.id === 'window' ? this.app.rider : null;
+  }
+
+  get onFoot() { return this.id === 'walk' || (this.id === 'window' && !this.app.rider.sitting); }
 
   /** The car the visitor sits in, once it is there. */
   enter(car) {
@@ -59,7 +67,7 @@ export class Cameras {
     const { camera } = this.app;
     this.dt = dt;
     this.input.update(dt);
-    camera.near = this.room === 'out' ? (this.id === 'walk' ? 0.15 : 0.3) : 0.08;
+    camera.near = this.id === 'walk' ? 0.12 : this.room === 'out' ? 0.3 : 0.08;
     if (this.fixed) this.#stand(this.fixed); else this.views[this.id].update();
     camera.updateProjectionMatrix();
     return this;
@@ -79,7 +87,7 @@ export class Cameras {
   #walk() {
     const { camera, walker } = this.app;
     walker.update(this.dt);
-    this.eye.copy(walker.eye);
+    this.eye.copy(walker.eye).add(walker.slip);
     this.eye.y += walker.bob;
     const { yaw, pitch, zoom } = walker.look;
     camera.fov = 58 / zoom;
@@ -87,6 +95,24 @@ export class Cameras {
     camera.position.set(0, 0, 0);
     camera.lookAt(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     this.shade.set(this.eye.x + Math.sin(yaw) * 32, this.eye.y, this.eye.z + Math.cos(yaw) * 32);
+    this.reach = 70;
+  }
+
+  /** On foot or on a seat in a train. */
+  #ride() {
+    const { camera, rider } = this.app;
+    if (rider.update(this.dt) === 'out') {
+      this.app.alight();
+      this.dt = 0;
+      this.#walk();
+      return;
+    }
+    this.room = rider.inCab ? 'cab' : 'saloon';
+    this.eye.copy(rider.place());
+    const out = rider.openness;
+    camera.fov = (62 - 4 * out) / rider.look.zoom;
+    rider.face(camera.quaternion).multiply(TURN.setFromAxisAngle(SIDEWAYS, rider.look.pitch));
+    this.shade.set(this.eye.x + Math.sin(rider.yaw) * 32, this.eye.y, this.eye.z + Math.cos(rider.yaw) * 32);
     this.reach = 70;
   }
 
@@ -171,8 +197,8 @@ export class Cameras {
   }
 
   zoom(f) {
-    const { look } = this.app.walker;
-    if (this.id === 'walk') look.zoom = MathUtils.clamp(look.zoom * f, 0.8, 8);
+    const { look } = this.feet ?? {};
+    if (look) look.zoom = MathUtils.clamp(look.zoom * f, 0.8, 8);
     else if (this.id === 'out') this.orbit.far = MathUtils.clamp(this.orbit.far / f, 7, 900);
     else this.look.zoom = MathUtils.clamp(this.look.zoom * f, this.id === 'top' ? 0.15 : 0.6, 6);
   }
@@ -184,17 +210,19 @@ export class Cameras {
       this.orbit.pitch = MathUtils.clamp(this.orbit.pitch + y * 1.4, 0.0, 1.5);
       return;
     }
-    const walk = this.id === 'walk', look = walk ? this.app.walker.look : this.look, most = walk ? 1.35 : 0.9;
+    const { feet } = this, look = feet?.look ?? this.look, most = feet ? 1.35 : 0.9;
+    if (feet) feet.goal = null;
     look.yaw += x / look.zoom;
     look.pitch = MathUtils.clamp(look.pitch + y / look.zoom, -most, most);
   }
 
-  /** A tap on the ground of the platform. */
+  /** A tap: walk there. */
   #tap(x, y) {
-    if (this.id !== 'walk' || this.fixed) return;
-    const { camera, walker } = this.app, { innerWidth: w, innerHeight: h } = window;
+    if (!this.feet || this.fixed) return;
+    const { app } = this, { camera, walker, rider, mark } = app, { innerWidth: w, innerHeight: h } = window;
     camera.updateMatrixWorld();
     const ray = new Vector3(x / w * 2 - 1, 1 - y / h * 2, 0.5).unproject(camera).sub(camera.position).normalize();
-    this.app.mark?.show(walker.goTo(ray));
+    if (this.feet === rider) { mark.show(rider.goTo(ray), rider, rider.car); return; }
+    mark.show(app.aimAtDoor(ray) ?? walker.goTo(ray), walker);
   }
 }

@@ -15,12 +15,12 @@
   <p id="where"></p>
   <p id="what"></p>
 </header>
-<nav id="views" aria-label="視点"><button type="button" id="open">メニュー</button></nav>
+<nav id="views" aria-label="視点"><button type="button" id="open">メニュー</button><button type="button" id="pick" aria-expanded="false" aria-controls="views">視点</button></nav>
 <p id="credit">地図・標高: 国土地理院<br>建物・道路・土地利用: 国土交通省 PLATEAU (名古屋市、春日井市) を加工</p>
 <table id="board-list" aria-label="このホームの発車案内"><tbody id="next"></tbody></table>
 <div id="stick" aria-hidden="true"><i></i></div>
 <p id="hint"><span class="touch">左側で歩く・右側で見回す・地面をタップでそこへ行く</span><span class="mouse">WASDで歩く・ドラッグで見回す・地面をクリックでそこへ行く</span></p>
-<button type="button" id="board" hidden></button>
+<div id="board"></div>
 <section id="desk" aria-label="運転状況">
   <p class="big"><output id="speed">0</output><span>km/h</span></p>
   <p><span>ハンドル</span><output id="handle">B3</output></p>

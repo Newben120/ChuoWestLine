@@ -1,8 +1,8 @@
 // The page as on a phone: how much memory it takes while the visitor walks along a train, how fast one walks, whether taps arrive.
 // npx vite build --minify false --outDir build/dist-raw && (cd build/dist-raw && python3 -m http.server 4174)
-// node tools/check_phone.cjs http://localhost:4174/ [memory | walk]     needs Playwright with Chromium
+// node tools/check_phone.cjs http://localhost:4174/ [memory | walk | walk 1 | walk 2 (every other platform)]     needs Playwright with Chromium
 const { chromium } = require('playwright'), fs = require('fs');
-const [url = 'http://localhost:4174/', what = 'memory'] = process.argv.slice(2), q = 't=13:25:35&at=千種', full = '';
+const [url = 'http://localhost:4174/', what = 'memory', part = ''] = process.argv.slice(2), q = 't=13:25:35&at=千種', full = '';
 const hook = () => {
   const M = window.__mem = { buf: new Map(), tex: new Map(), rb: new Map(), peak: 0, ups: 0 };
   const P = WebGL2RenderingContext.prototype, wrap = (n, f) => { const o = P[n]; P[n] = function (...a) { f(this, a); return o.apply(this, a); }; };
@@ -32,22 +32,22 @@ const hook = () => {
     return r;
   };
 };
-const walk = () => {
+const walk = (half) => {
     const out = [];
     app.renderer.setAnimationLoop(null);
-    const w = app.walker, dt = 1 / 60;
+    const w = app.walker, Feet = Object.getPrototypeOf(w.constructor), dt = 1 / 60;
     const V = w.eye.constructor;
     // straight speeds
     w.stand('千種', '1-2'); w.look.yaw = w.look.yaw - 0.35; const s0 = w.s;
-    for (const m of [0.3, 0.7, 1, 1.6]) { w.stick = [0, m]; let n = 0; const a = w.eye.clone(); let max = 0; for (let i = 0; i < 120; i++) { w.update(dt); max = Math.max(max, w.pace); } out.push(`push ${m}: ${(w.eye.distanceTo(a) / 2).toFixed(2)} m/s max ${max.toFixed(2)}`); }
-    w.stick = [0, 0]; for (let i = 0; i < 30; i++) w.update(dt);
+    for (const m of [0.3, 0.7, 1, 1.6]) { Feet.stick = [0, m]; let n = 0; const a = w.eye.clone(); let max = 0; for (let i = 0; i < 120; i++) { w.update(dt); max = Math.max(max, w.pace); } out.push(`push ${m}: ${(w.eye.distanceTo(a) / 2).toFixed(2)} m/s max ${max.toFixed(2)}`); }
+    Feet.stick = [0, 0]; for (let i = 0; i < 30; i++) w.update(dt);
     // every station: from one end to the other by straight ahead walking, how long is one stuck
-    for (const q of w.places) {
+    for (const q of w.places.filter((_, i) => !half || i % 2 === half - 1)) {
       w.stand(q.station, q.p.id, q.p.use[0] + 2);
       let stuck = 0, t = 0, list = new Set();
       const end = q.p.use[1] - 2;
-      while (w.s < end && t < 60 * 150) { const c = app.line.main.at(w.s); w.look.yaw = Math.atan2(c.tx, c.tz); w.stick = [0, 1]; const was = w.s; w.update(dt); t++; if (w.s - was < 0.004) { stuck++; list.add(Math.round(w.s)); } if (stuck > 600) break; }
-      w.stick = [0, 0];
+      while (w.s < end && t < 60 * 150) { const c = app.line.main.at(w.s); w.look.yaw = Math.atan2(c.tx, c.tz); Feet.stick = [0, 1]; const was = w.s; w.update(dt); t++; if (w.s - was < 0.004) { stuck++; list.add(Math.round(w.s)); } if (stuck > 600) break; }
+      Feet.stick = [0, 0];
       out.push(`${q.station} ${q.p.id}: ${(t / 60).toFixed(0)} s for ${(w.s - q.p.use[0]).toFixed(0)} of ${(q.p.use[1] - q.p.use[0]).toFixed(0)} m, slow ${(stuck / 60).toFixed(1)} s at ${[...list].slice(0, 12)}`);
       // tap from the far end back to the start in goes of 60 m, over everything
       let got = 0, tries = 0, ms = 0;
@@ -80,7 +80,7 @@ const renderers = () => fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d)).f
   const say = async (when, gc) => { if (gc) await cdp.send('HeapProfiler.collectGarbage'); const r = await p.evaluate((f) => __report(f), !!full && when === 'end'); console.log(when.padEnd(10), `${((Date.now() - t0) / 1000).toFixed(0)}s process ${proc()} MB (top ${top}) | heap+arrays ${r.heap} gpu buffers ${r.buf} textures ${r.tex}`, r.big ? r.big.join('; ') : ''); top = 0; };
   await p.goto(url + '?' + q);
   await p.waitForFunction(() => window.app?.drawn > 2, null, { timeout: 60000, polling: 200 });
-  if (what === 'walk') { console.log(await p.evaluate(walk)); clearInterval(timer); await b.close(); return; }
+  if (what === 'walk') { console.log(await p.evaluate(walk, Number(part))); clearInterval(timer); await b.close(); return; }
   await say('first');
   await p.waitForTimeout(8000); await say('settled', true);
   for (const s of [868, 888, 908]) { await p.evaluate((s) => { app.walker.stand('千種', '1-2', s); app.walker.f = 0.2; }, s); await p.waitForTimeout(6500); await say('at ' + s, true); }

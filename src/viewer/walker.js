@@ -1,40 +1,23 @@
 import { MathUtils, Vector3 } from 'three';
 import { left } from '../line/track.js';
+import { Feet } from './feet.js';
 import { across, way } from './route.js';
 
-const EYE = 1.6, PACE = 1.7, HURRY = 4;
-const START = 0.13, STOP = 0.09;                     // seconds to reach a speed and to lose it
+export const EYE = 1.6;
 const TILES = [0.62, 1.12];                           // metres from the edge over the track: the rows of blocks to be felt
 const BRIDGE = 1.7;                                   // a thing this wide is walked round without steering
 const EDGE = 0.32, FENCE = 0.5;                       // how near the visitor gets to the edge over the track, and to walls
 const BODY = 0.27;                                    // half the width of a visitor
 
 /** The visitor on a platform. Nobody can leave it. */
-export class Walker {
+export class Walker extends Feet {
   /** @param {import('../line/structures.js').Structures} structures @param {Line} line @param {{station?: string, blocks?: number[][]}[]} sets */
   constructor(structures, line, sets = []) {
+    super();
     Object.assign(this, { structures, line });
     this.blocks = new Map(sets.filter((q) => q.station).map((q) => [q.station, q.blocks]));       // things in the way, [s0, s1, off0, off1] along the down track
-    this.keys = new Set();
-    this.stick = [0, 0];                              // right, ahead: up to 1 for walking, beyond that for running
-    this.speed = [0, 0];                              // east, south
-    this.phase = 0;                                   // in steps
-    this.pace = 0;                                    // metres per second made good
-    this.path = [];                                   // corners of the way to the place that was tapped, [s, off]
-    this.stepped = () => {};
-    this.look = { yaw: 0, pitch: 0, zoom: 1 };
     this.eye = new Vector3();
     this.places = line.section.stations.flatMap((station) => station.platforms.map((p) => ({ station: station.name, p })));
-    const on = (e, down) => {
-      if (e.target.closest?.('input, select, dialog')) return;
-      if (/^(Arrow|Key[WASDQE]$|Shift)/.test(e.code)) {
-        this.keys[down ? 'add' : 'delete'](e.code);
-        if (this.active && e.code.startsWith('Arrow')) e.preventDefault();
-      }
-    };
-    addEventListener('keydown', (e) => on(e, true));
-    addEventListener('keyup', (e) => on(e, false));
-    addEventListener('blur', () => this.keys.clear());
   }
 
   /** @param {string} station @param {string} [id] of the platform @param {number} [s] place along the down track */
@@ -50,8 +33,8 @@ export class Walker {
     this.look.yaw = Math.atan2(c.tx, c.tz) + (p.kind === 'island' || p.side === 'R' ? 0.35 : -0.35);          // toward Nakatsugawa, a little to the track
     this.look.pitch = -0.04;
     this.look.zoom = 1;
-    this.speed = [0, 0];
-    this.path = [];
+    this.slip.set(0, 0, 0);
+    this.rest();
   }
 
   /** Stand where the visitor stood before the page was loaded again. */
@@ -63,16 +46,27 @@ export class Walker {
     Object.assign(this.look, { yaw, pitch });
   }
 
-  /** Stand beside a point of the line, two steps away from it. */
-  beside(point, station) {
+  /** The platform with an edge nearest to a point of the line. */
+  #nearest(point, station) {
     let best = null;
     for (const q of this.places) {
       if (q.station !== station) continue;
       const s = this.line.main.nearest(point.x, point.z).s;
-      const [a, b] = this.structures.edge(q.p, s);
-      const d = Math.min(Math.hypot(a[0] - point.x, a[2] - point.z), Math.hypot(b[0] - point.x, b[2] - point.z));
-      if (!best || d < best.d) best = { q, d, s, near: Math.hypot(a[0] - point.x, a[2] - point.z) < Math.hypot(b[0] - point.x, b[2] - point.z) };
+      const [a, b] = this.structures.edge(q.p, s).map((e) => Math.hypot(e[0] - point.x, e[2] - point.z));
+      if (!best || Math.min(a, b) < best.d) best = { q, d: Math.min(a, b), s, near: a < b };
     }
+    return best;
+  }
+
+  /** Height of the platform beside a train. @param {Vector3} point of the train */
+  level(point, station) {
+    const { q, s, near } = this.#nearest(point, station);
+    return this.structures.edge(q.p, s)[near ? 0 : 1][1];
+  }
+
+  /** Stand beside a point of the line, two steps away from it. */
+  beside(point, station) {
+    const best = this.#nearest(point, station);
     this.stand(station, best.q.p.id, best.s);
     const [a, b] = this.structures.edge(this.place.p, this.s);
     const w = Math.hypot(b[0] - a[0], b[2] - a[2]);
@@ -80,6 +74,16 @@ export class Walker {
     this.#settle(null);
     this.#clear();
     this.look.yaw = Math.atan2(point.x - this.eye.x, point.z - this.eye.z);
+  }
+
+  /** Go on walking on the platform after having stepped out of a train. @param {Vector3} eye on the line */
+  alight(eye, station, { yaw, pitch, zoom }) {
+    const { q, s } = this.#nearest(eye, station);
+    this.stand(station, q.p.id, s);
+    this.s = s;
+    this.#settle([eye.x, eye.z]);
+    Object.assign(this.look, { yaw, pitch, zoom });
+    this.slip.copy(eye).sub(this.eye);
   }
 
   /** Is there a thing where the visitor stands? */
@@ -169,10 +173,21 @@ export class Walker {
     const { main } = this.line, k = EYE / -ray.y;
     const [s, off] = across(main, this.eye.x + ray.x * k, this.eye.z + ray.z * k, this.s), { use } = this.place.p, reach = this.#reach(s);
     if (k > 95 || s < use[0] - 2 || s > use[1] + 2 || off < reach[0] - 1.4 || off > reach[1] + 1.4) return null;
+    return this.goBy(s, off);
+  }
+
+  /** @param {number} s @param {number} off @returns {Vector3 | null} */
+  goBy(s, off) {
+    const { use } = this.place.p, reach = this.#reach(s);
     const to = [MathUtils.clamp(s, use[0] + FENCE, use[1] - FENCE), MathUtils.clamp(off, reach[0], reach[1])];
     this.path = way({ edge: (at) => this.#reach(at), blocks: this.things, room: BODY + 0.06, from: [this.s, this.off], to, use });
     this.stall = 0;
     return this.path.length ? this.#point(this.path.at(-1)) : null;
+  }
+
+  /** Walk as near as one can to a point beside the platform. @param {Vector3} point on the line */
+  goBeside(point) {
+    return this.goBy(...across(this.line.main, point.x, point.z, this.s));
   }
 
   #point([s, off]) {
@@ -188,43 +203,10 @@ export class Walker {
 
   update(dt) {
     if (!dt) return;
-    const k = (...codes) => codes.some((c) => this.keys.has(c)), { look } = this;
-    const turn = (k('ArrowLeft', 'KeyQ') ? 1 : 0) - (k('ArrowRight', 'KeyE') ? 1 : 0);
-    this.turn = (this.turn ?? 0) + (turn * 1.9 - (this.turn ?? 0)) * (1 - Math.exp(-dt / 0.08));
-    look.yaw += this.turn * dt / look.zoom;
-    let [right, ahead] = this.stick, pace = 0;
-    right += (k('KeyD') ? 1 : 0) - (k('KeyA') ? 1 : 0);
-    ahead += (k('KeyW', 'ArrowUp') ? 1 : 0) - (k('KeyS', 'ArrowDown') ? 1 : 0);
-    const l = Math.hypot(right, ahead);
-    let wish = [0, 0];
-    if (l > 0.1) {
-      this.path = [];
-      const push = this.stick.some(Boolean) ? l : 1;
-      pace = k('ShiftLeft', 'ShiftRight') ? HURRY : push < 1 ? MathUtils.lerp(0.35, PACE, (push - 0.1) / 0.9) : MathUtils.lerp(PACE, HURRY, MathUtils.clamp((push - 1.15) / 0.35, 0, 1));
-      const { yaw } = look;
-      wish = [(Math.sin(yaw) * ahead - Math.cos(yaw) * right) / l * pace, (Math.cos(yaw) * ahead + Math.sin(yaw) * right) / l * pace];
-    } else if (this.path.length) {
-      const to = this.#point(this.path[0]), dx = to.x - this.eye.x, dz = to.z - this.eye.z, d = Math.hypot(dx, dz);
-      let rest = d;
-      for (let i = 1; i < this.path.length; i++) rest += Math.hypot(this.path[i][0] - this.path[i - 1][0], this.path[i][1] - this.path[i - 1][1]);
-      pace = MathUtils.clamp(0.7 + rest * 0.55, 0.7, rest > 14 ? 3 : PACE);
-      this.stall = this.pace < 0.25 ? this.stall + dt : 0;
-      if (d < (this.path.length > 1 ? 0.3 : 0.12)) this.path.shift(); else if (this.stall > 0.9) this.path = []; else wish = [dx / d * pace, dz / d * pace];
-    }
-    const ease = 1 - Math.exp(-dt / (pace ? START : STOP));
-    this.speed = this.speed.map((v, i) => v + (wish[i] - v) * ease);
-    if (Math.hypot(...this.speed) < 0.04) { this.speed = [0, 0]; this.pace = 0; if (!pace) this.phase = Math.floor(this.phase) + 0.55; return; }
-    const { x, z } = this.eye, parts = Math.ceil(Math.hypot(...this.speed) * dt / 0.12);
-    for (let i = 0; i < parts; i++) this.#go(this.speed[0] * dt / parts, this.speed[1] * dt / parts);
-    const v = Math.hypot(this.eye.x - x, this.eye.z - z) / dt;
-    this.pace += (v - this.pace) * Math.min(1, dt / 0.1);
-    const before = Math.floor(this.phase);
-    this.phase += v * dt / (0.43 + 0.205 * v);
-    if (Math.floor(this.phase) > before && v > 0.15) this.stepped({ ground: this.ground, pace: this.pace, foot: before % 2 ? 1 : -1 });
-  }
-
-  /** The head goes up and down with the steps. @returns {number} metres */
-  get bob() {
-    return this.calm ? 0 : Math.min(1, this.pace / 1.2) * (0.008 + 0.0035 * this.pace) * (Math.abs(Math.sin(this.phase * Math.PI)) - 0.5);
+    const { x, z } = this.eye, [vx, vz] = this.steer(dt, x, z, (corner) => { const p = this.#point(corner); return [p.x, p.z]; });
+    if (!vx && !vz) return;
+    const parts = Math.ceil(Math.hypot(vx, vz) * dt / 0.12);
+    for (let i = 0; i < parts; i++) this.#go(vx * dt / parts, vz * dt / parts);
+    this.tread(dt, Math.hypot(this.eye.x - x, this.eye.z - z));
   }
 }

@@ -2,10 +2,10 @@ import { left } from '../line/track.js';
 
 // The way over a platform round benches, columns and stairs, on a grid along the track (s) and across it (off).
 
-const GRID = 0.4;
+const COARSE = 0.4;
 
-/** @param {{line: Line, edge: (s: number) => [number, number], blocks: number[][], room: number, from: number[], to: number[], use: number[]}} q edge: least and largest off a visitor may reach; places as [s, off] @returns {number[][]} corners of the way as [s, off], empty if there is none */
-export function way({ edge, blocks, room, from, to, use }) {
+/** @param {{line: Line, edge: (s: number) => [number, number], blocks: number[][], room: number, from: number[], to: number[], use: number[], grid?: number}} q edge: least and largest off a visitor may reach; places as [s, off] @returns {number[][]} corners of the way as [s, off], empty if there is none */
+export function way({ edge, blocks, room, from, to, use, grid: GRID = COARSE }) {
   const free = (s, o) => !blocks.some(([s0, s1, o0, o1]) => s > s0 - room && s < s1 + room && o > o0 - room && o < o1 + room);
   const clear = ([s, o], [t, p]) => {
     const n = Math.ceil(Math.hypot(t - s, p - o) / 0.15);

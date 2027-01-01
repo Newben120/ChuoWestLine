@@ -21,12 +21,13 @@ export class Panel {
     this.app = app;
     const { views } = app.cameras;
     this.views = Object.entries(views).map(([id, v]) => {
-      const b = button(v.label, () => app.view(id), false);
+      const b = button(v.label, () => { app.view(id); this.#pick(false); }, false);
       $('views').append(b);
       return [id, b];
     });
     app.cameras.changed = (id) => this.views.forEach(([k, b]) => b.setAttribute('aria-pressed', k === id));
     $('open').addEventListener('click', () => this.open());
+    $('pick').addEventListener('click', () => this.#pick(!document.body.classList.contains('pick')));
     $('close').addEventListener('click', () => $('menu').close());
     $('menu').addEventListener('click', (e) => { if (e.target === $('menu')) $('menu').close(); });
     for (const station of app.line.section.stations) {
@@ -51,8 +52,13 @@ export class Panel {
     this.sound = button('', () => { app.sound.setOn(!app.sound.on); this.fill(); });
     $('sounds').append(this.sound);
     $('bare').addEventListener('click', () => $('bare').textContent = document.body.classList.toggle('bare') ? '表示を戻す' : '表示を隠す');
-    $('board').addEventListener('click', () => app.step());
     $('head').addEventListener('click', () => $('head').setAttribute('aria-expanded', document.body.classList.toggle('more')));
+  }
+
+  /** On a phone the points of view are shown only while one is being chosen. */
+  #pick(on) {
+    document.body.classList.toggle('pick', on);
+    $('pick').setAttribute('aria-expanded', on);
   }
 
   open() {
@@ -76,6 +82,13 @@ export class Panel {
       li.append(b);
       return li;
     }));
+  }
+
+  /** What one can do in a train, shown once. */
+  #teach() {
+    $('hint').textContent = '座席をタップで座る・奥の扉をタップで隣の車両へ';
+    $('hint').classList.remove('done');
+    setTimeout(() => $('hint').classList.add('done'), 6000);
   }
 
   #where(s) {
@@ -122,10 +135,13 @@ export class Panel {
     const { fleet, cameras, walker, service } = app;
     const walking = cameras.id === 'walk';
     document.body.classList.toggle('walking', walking);
+    document.body.classList.toggle('riding', cameras.id === 'window');
+    document.body.classList.toggle('feet', cameras.onFoot);
+    if (cameras.id === 'window' && !this.taught) { this.taught = 1; this.#teach(); }
     text('clock', `${clock(fleet.now, true)}`);
     text('day', app.day === 'weekday' ? '平日' : '土休日');
     if (walking) {
-      if (walker.pace > 0.5) $('hint').classList.add('done');
+      if (walker.pace > 0.5 && !this.taught) $('hint').classList.add('done');
       text('where', `${walker.place.station}  ${walker.place.p.label ?? walker.place.p.id}`);
       text('what', '');
       this.#board();
@@ -139,11 +155,15 @@ export class Panel {
       text('bc', String(Math.round(train.bc)));
       text('state', service.status);
     }
+    $('pick').hidden = !service;
     for (const [id, b] of this.views) b.hidden = !service || ['cab', 'desk', 'window'].includes(id) && !app.inside;
     this.wait = ((this.wait ?? 0) + 1) % 8;
     if (this.wait) return;
-    const step = app.offer();
-    $('board').hidden = !step;
-    if (step) text('board', step.label);
+    const offers = app.offers(), key = offers.map((o) => o.label).join();
+    this.offers = offers;
+    if (key === this.offered) return;
+    this.offered = key;
+    document.body.classList.toggle('offering', offers.length > 0);
+    $('board').replaceChildren(...offers.map((o, i) => button(o.label, () => this.offers[i]?.act())));
   }
 }

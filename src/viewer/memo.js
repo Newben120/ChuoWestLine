@@ -18,8 +18,9 @@ export class Memo {
     const t = performance.now();
     if (t - this.last < EVERY) return;
     this.last = t;
-    const { walker, fleet, day } = this.app;
+    const { walker, rider, service, cameras, fleet, day } = this.app;
     if (t - this.start > 60000) this.again = 0;                                      // it has run well for a while
-    write({ at: Date.now(), again: this.again, now: fleet.now, day, station: walker.place.station, platform: walker.place.p.id, s: walker.s, f: walker.f, yaw: walker.look.yaw, pitch: walker.look.pitch });
+    write({ at: Date.now(), again: this.again, now: fleet.now, day, station: walker.place.station, platform: walker.place.p.id, s: walker.s, f: walker.f, yaw: walker.look.yaw, pitch: walker.look.pitch,
+      ride: cameras.id === 'window' && rider.car ? { no: service.run.no, car: service.consist.cars.indexOf(rider.car), ...rider.at, yaw: rider.look.yaw, pitch: rider.look.pitch, seat: rider.space().seats.indexOf(rider.seat) } : null });
   }
 }

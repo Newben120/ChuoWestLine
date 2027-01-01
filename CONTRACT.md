@@ -72,6 +72,7 @@
 - `node tools/check_day.mjs weekday 7:00 8:00` 列車の重なり、時刻とのずれ、信号での停車。1時間ずつ並べて走らせる。
 - `node tools/check_walk.mjs` ホームを端から端まで歩けるか、最初に立つ所に物がないか。
 - `node tools/check_phone.cjs 確認するURL` スマホの設定で開き、使うメモリ、歩く速さ、タップで着けるかを見る (先に `npx vite build --minify false --outDir build/dist-raw` を配信しておく)。
+- `node tools/check_ride.cjs 確認するURL 1` (と `2`) 211系に歩いて乗り、全車両を通り抜け、座り、降りられるか。
 - `node tools/poles.mjs 始 終` 架線柱の位置。`node tools/stops.mjs` 停止位置。
 
 ## 軽さ
@@ -81,5 +82,5 @@
 - 線路、地面の塗り分け、駅は、近い所だけ細かく持ち、離れたら捨てる。画面の描画が失われたら、同じ場所と時刻から開き直す (`src/viewer/memo.js`)。
 
 ## 操作と音
-- 操作: `src/viewer/input.js` (指とマウス)、`src/viewer/walker.js` (歩き)、`src/viewer/route.js` (物を避ける道順)。
+- 操作: `src/viewer/input.js` (指とマウス)、`src/viewer/feet.js` (歩きの共通部分)、`walker.js` (ホーム)、`rider.js` (211系の車内。立てる所は `vendor/k20/data/interior.json` から求める)、`src/viewer/route.js` (物を避ける道順)。
 - 音: `src/viewer/sound.js`。足音は `steps.js`、環境音は `ambience.js` が計算で作る。街の音の大きさは周りの建物、鳥と葉の音は周りの木から決まる。

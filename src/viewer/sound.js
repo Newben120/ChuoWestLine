@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { Ambience } from './ambience.js';
-import { makeSteps } from './steps.js';
+import { makeSlide, makeSteps } from './steps.js';
 
 // Doors (recordings of the set K20, 211-5000-Tokai), the signal to start (recording given by the user) and, as stand-ins made from
 // numbers, the rushing of the wheels, footsteps (steps.js) and the air round the line (ambience.js).
@@ -42,6 +42,7 @@ export class Sound {
     source.connect(this.tone).connect(this.rush).connect(this.out);
     source.start();
     this.steps = makeSteps(c);
+    this.slides = [makeSlide(c, false), makeSlide(c, true)];
     this.air = new Ambience(c, this.out);
   }
 
@@ -73,6 +74,15 @@ export class Sound {
     const source = new AudioBufferSourceNode(c, { buffer: list[i], playbackRate: 0.94 + Math.random() * 0.12 });
     const loud = (0.32 + 0.13 * Math.min(pace, 4)) * (0.85 + Math.random() * 0.3);
     source.connect(new GainNode(c, { gain: loud })).connect(new StereoPannerNode(c, { pan: foot * 0.12 })).connect(this.out);
+    source.start();
+  }
+
+  /** The door to the next car. @param {boolean} open */
+  slide(open) {
+    const c = this.context;
+    if (!this.on || !c) return;
+    const source = new AudioBufferSourceNode(c, { buffer: this.slides[Number(open)], playbackRate: 0.95 + Math.random() * 0.1 });
+    source.connect(new GainNode(c, { gain: open ? 0.4 : 0.26 })).connect(this.out);
     source.start();
   }
 

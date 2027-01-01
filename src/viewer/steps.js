@@ -5,6 +5,8 @@
 const KINDS = {
   asphalt: { knock: 0.5, tone: 78, click: 0.16, grit: 0.34, long: 0.075, low: 900, high: 5200, grain: 0.55 },
   stone: { knock: 0.46, tone: 96, click: 0.34, grit: 0.16, long: 0.04, low: 1400, high: 6500, grain: 0.35 },
+  floor: { knock: 0.62, tone: 104, click: 0.15, grit: 0.07, long: 0.035, low: 700, high: 3600, grain: 0.3 },       // vinyl on a steel floor: hollow, with little grit
+  plate: { knock: 0.5, tone: 152, click: 0.36, grit: 0.08, long: 0.04, low: 1200, high: 6000, grain: 0.3 },        // steel plates of the sills and between the cars
   blocks: { knock: 0.42, tone: 88, click: 0.26, grit: 0.3, long: 0.085, low: 1100, high: 5600, grain: 0.8 },
 };
 const VARIANTS = 7, LENGTH = 0.3;
@@ -35,4 +37,17 @@ export function makeSteps(c) {
     for (let i = 0, m = Math.round(rate * 0.02); i < m; i++) out[n - 1 - i] *= i / m;
     return buffer;
   })]));
+}
+
+/** A sliding door between two cars: rollers on a rail, then the stop. @param {boolean} open @returns {AudioBuffer} */
+export function makeSlide(c, open) {
+  const rate = c.sampleRate, time = 0.8, n = Math.round(rate * (time + 0.35)), buffer = c.createBuffer(1, n, rate), out = buffer.getChannelData(0), rub = pass(140, 900, rate), hiss = pass(900, 3800, rate);
+  let angle = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / rate, u = t - time, v = u < 0 ? Math.sin(Math.PI * t / time) ** 0.7 : 0, noise = Math.random() * 2 - 1;
+    angle += 2 * Math.PI * (u > 0 ? 92 + 60 * Math.exp(-u / 0.01) : 0) / rate;
+    const rattle = 0.7 + 0.3 * Math.sin(2 * Math.PI * 23 * t + Math.sin(t * 31));
+    out[i] = v * rattle * (rub(noise) * 0.9 + hiss(noise) * 0.22) + (u > 0 ? (open ? 0.32 : 0.5) * Math.sin(angle) * Math.exp(-u / 0.045) + 0.5 * rub(noise) * Math.exp(-u / 0.02) : 0);
+  }
+  return buffer;
 }

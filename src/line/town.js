@@ -11,19 +11,18 @@ import { frontMaterial, loadLooks, townMaterial } from './town/material.js';
 // Three steps by distance: the plain body with pictures of its windows; eaves, balconies and parapets as solid parts;
 // close to the eye the windows, doors and pipes themselves.
 
-const FAR = 2300;
 const SHARE = 2;                         // squares are cut into 2 x 2 fields for the middle step
 
 export class Town {
-  static async load(base, coarse) {
+  static async load(base, detail) {
     const [town, bytes, looks, gltf] = await Promise.all([
       fetch(`${base}world/town.json`).then((r) => r.json()), fetch(`${base}world/town.bin`).then((r) => r.arrayBuffer()), loadLooks(base), new GLTFLoader().loadAsync(`${base}parts/fronts.glb`),
     ]);
-    return new Town(town, bytes, looks, gltf.scene, coarse);
+    return new Town(town, bytes, looks, gltf.scene, detail);
   }
 
-  constructor(town, bytes, looks, parts, coarse) {
-    this.reach = coarse ? { full: 190, real: 32, room: 3000 } : { full: 330, real: 58, room: 9000 };
+  constructor(town, bytes, looks, parts, detail) {
+    this.reach = detail;
     this.town = town;
     this.bytes = bytes;
     this.looks = looks;
@@ -75,6 +74,18 @@ export class Town {
     this.glass = make(glass, finishes().glass, this.reach.room);
     this.glass.renderOrder = 2;
     this.spare = { solid: this.reach.room, glass: this.reach.room };
+    this.room = this.reach.room;
+  }
+
+  /** Takes other distances. */
+  tune(detail) {
+    if (detail.room > this.room) {
+      for (const k of ['solid', 'glass']) { this[k].setInstanceCount(detail.room); this.spare[k] += detail.room - this.room; }
+      this.room = detail.room;
+    }
+    this.span = Math.max(this.reach.real, detail.real);                    // what was put up farther away has to be found once more
+    this.reach = detail;
+    this.last = null;
   }
 
   /** Puts up one part. @returns the numbers of its instances */
@@ -287,14 +298,16 @@ export class Town {
   /** @param {import('three').Vector3} eye in the frame of the line @returns {boolean} everything near is there */
   update(eye, budget = 1) {
     let complete = true;
-    const { full, real } = this.reach, side = this.town.chunk;
+    this.left = 0;
+    const { full, real, sight: FAR } = this.reach, side = this.town.chunk;
     const near = (x, z, half) => Math.hypot(Math.max(0, Math.abs(x - eye.x) - half), Math.max(0, Math.abs(z - eye.z) - half));
     const list = this.chunks.map((q) => [near(q.x, q.z, side / 2), q]).sort((a, b) => a[0] - b[0]);
     for (const [d, q] of list) {
       if (!q.body) {
         if (d > FAR) break;
         complete = false;
-        if (budget <= 0) break;
+        this.left += 1;
+        if (budget <= 0) continue;
         this.#open(q);
         budget -= 1;
       }
@@ -305,6 +318,7 @@ export class Town {
         const e = near(f.x, f.z, side / SHARE / 2);
         if (e < full && !f.full && f.houses.length) {
           complete = false;
+          this.left += 1;
           if (budget <= 0) continue;
           this.#detail(q, f);
           budget -= 1;
@@ -324,7 +338,7 @@ export class Town {
       this.last = [eye.x, eye.z, eye.y];
       const wanted = [];
       for (const [d, q] of list) {
-        if (d > real + 80) break;
+        if (d > Math.max(real, this.span ?? 0) + 80) break;
         if (!q.units) continue;
         for (const u of q.units) {
           const e = Math.hypot(u.x - eye.x, u.y - eye.y, u.z - eye.z) - u.r;
@@ -332,6 +346,7 @@ export class Town {
           if (u.up) { if (e > real * 1.15 || !faces) this.#lower(u); } else if (faces && e < real) wanted.push([e, u]);
         }
       }
+      this.span = real;
       wanted.sort((a, b) => a[0] - b[0]);
       for (const [, u] of wanted) this.#lift(u);
     }

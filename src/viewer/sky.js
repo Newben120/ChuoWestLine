@@ -76,6 +76,15 @@ export class Sky {
     this.reach(70);
   }
 
+  /** Takes another size of the picture of the shadows, in pixels. */
+  size(n) {
+    const { shadow: s } = this.light;
+    if (s.mapSize.x === n) return;
+    s.mapSize.set(n, n);
+    s.map?.dispose();
+    s.map = null;
+  }
+
   /** Half width of the ground that gets shadows. */
   reach(r) {
     if (this.r === r) return;

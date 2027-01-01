@@ -9,10 +9,8 @@ import { gaps, plan, Turnouts, without } from './turnouts.js';
 
 const PIECE = 200;                       // metres of track built at a time
 const CELL = 500;                        // tracks of a square this wide are drawn together
-const PLAIN = 420;                       // beyond this from the edge of a square its tracks are drawn with far fewer points
 const SIGHT = 3400;                      // farther away a track is thinner than a pixel
 const NEAR = 100;
-const REACH = 260;                       // sleepers are shown up to here
 const TILE = 1.6;                        // side of the picture of the ballast (blender/ballast.py)
 const HEAD = { half: 0.0325, flat: 0.028, thick: 0.045 };
 const DUST = [1, 0.92, 0.9, 0.72, 0.8, 0.8, 0.72, 0.9, 0.92, 1];          // darkened by brake dust near the rails
@@ -83,7 +81,7 @@ function stand(c, skew = 0) {
 function sieve(material, distance, inside, matrix = 'instanceMatrix') {
   const m = material.clone();
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.sieve = { value: distance };
+    shader.uniforms.sieve = distance;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float sieve;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         if (distance((modelMatrix * ${matrix} * vec4(0.0, 0.0, 0.0, 1.0)).xyz, cameraPosition) ${inside ? '>=' : '<'} sieve) transformed *= 0.0;`);
@@ -129,11 +127,12 @@ class Places {
 
 export class Rails {
   /** @param {Track[]} tracks @param {Parts} parts @param {object} spec data/track.json @param {{fine: number, stones: number}} reach metres round the eye with every bolt, and with loose stones @param {Map<Track, number[][]>} [decks] ranges of bridges without ballast and sleepers @param {Map<Track, number[][]>} [slabs] ranges without ballast only */
-  constructor(tracks, parts, spec, reach, decks = new Map(), slabs = new Map()) {
+  constructor(tracks, parts, spec, detail, decks = new Map(), slabs = new Map()) {
     this.group = new Group();
     this.group.name = 'rails';
     this.tracks = tracks;
-    this.reach = reach;
+    this.reach = detail;
+    this.edge = { fine: { value: detail.fine }, stones: { value: detail.stones } };
     this.shelves = parts.track.ballast;
     this.kinds = Object.fromEntries(Object.entries(spec.kinds).map(([id, k]) => {
       const r = spec.rails[k.rail];
@@ -147,7 +146,7 @@ export class Rails {
       ballast: new MeshStandardMaterial({ map: parts.picture('ballast.webp'), normalMap, normalScale: new Vector2(0.9, 0.9), roughness: 0.97, vertexColors: true }),
       head: new MeshStandardMaterial({ color: 0xa9adb0, metalness: 0.9, roughness: 0.28 }),
       rust: new MeshStandardMaterial({ color: 0x5a4030, roughness: 0.85, metalness: 0.1 }),
-      coarse: sieve(parts.coat, reach.fine, false),
+      coarse: sieve(parts.coat, this.edge.fine, false),
     };
     this.sleepers = { main: parts.merged('sleeper_pc_far'), side: parts.merged('sleeper_wood_far') };
     const pool = (names, distance, room) => {                                // only what stands before the eye is drawn, all in one call
@@ -167,8 +166,8 @@ export class Rails {
       };
       return p;
     };
-    this.fine = pool(['sleeper_pc', 'sleeper_wood_a', 'sleeper_wood_b'], reach.fine, 1600);
-    this.loose = pool(['stones_a', 'stones_b'], reach.stones, 500);
+    this.fine = pool(['sleeper_pc', 'sleeper_wood_a', 'sleeper_wood_b'], this.edge.fine, detail.room[0]);
+    this.loose = pool(['stones_a', 'stones_b'], this.edge.stones, detail.room[1]);
     const turnouts = plan(new Map(tracks.map((t) => [t.id, t])));
     this.gaps = gaps(turnouts);
     for (const [map, kinds] of [[decks, ['sleepers', 'ballast']], [slabs, ['ballast', 'stones']]]) for (const [t, ranges] of map) {
@@ -329,6 +328,15 @@ export class Rails {
     return piece.row;
   }
 
+  /** Takes other distances. */
+  tune(detail) {
+    this.reach = detail;
+    this.edge.fine.value = detail.fine;
+    this.edge.stones.value = detail.stones;
+    [this.fine, this.loose].forEach((p, i) => { if (detail.room[i] > p.limit) p.mesh.setInstanceCount(p.limit = detail.room[i]); });
+    this.centre = null;
+  }
+
   /** Fills the sets with every detail round the eye again after it has moved a little. */
   #fine(eye) {
     if (this.centre && this.centre.distanceTo(eye) < 4) return;
@@ -356,6 +364,7 @@ export class Rails {
 
   /** Show sleepers round the camera; a few pieces are built per call. @param {Vector3} eye in the frame of the line */
   update(eye, budget = 3) {
+    const { plain: PLAIN, sleepers: REACH } = this.reach, given = budget;
     this.#fine(eye);
     for (const c of this.cells.values()) {
       const d = Math.hypot(c.middle.x - eye.x, c.middle.z - eye.z) - c.radius;
@@ -380,12 +389,12 @@ export class Rails {
         budget -= 1;
       }
       if (p.node) p.node.visible = on;
-      if (p.node && d > 1500) {
+      if (p.node && d > Math.max(1500, REACH * 1.3)) {
         p.node.removeFromParent();
         for (const c of p.node.children) (c.isInstancedMesh ? c : c.geometry).dispose();
         p.node = null;
       }
     }
-    return this.turnouts.update(eye, REACH, budget);
+    this.left = given - this.turnouts.update(eye, REACH, budget);                                  // pieces built now: none when all is there
   }
 }

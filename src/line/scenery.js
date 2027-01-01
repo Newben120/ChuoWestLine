@@ -9,14 +9,14 @@ import { finishes } from './finish.js';
 const KEEP = 1.12;                       // a level is given up a little later than it is taken
 
 export class Scenery {
-  static async load(base, coarse) {
+  static async load(base, detail) {
     const list = await fetch(`${base}index.json`).then((r) => r.json());
-    return new Scenery(base, list, coarse ? [2000, 2700] : [3600, 5000]);
+    return new Scenery(base, list, detail);
   }
 
-  /** @param {number[]} reach metres to the middle of a set within which it is fetched, and beyond which it is given up. Sets seen from farther than 3 km have their own. */
-  constructor(base, list, reach) {
-    Object.assign(this, { base, reach });
+  /** @param {{reach: number[], scale: number}} detail reach: metres to the middle of a set within which it is fetched, and beyond which it is given up. Sets seen from farther than 3 km have their own; scale: of the distances at which the levels change. */
+  constructor(base, list, detail) {
+    Object.assign(this, { base, ...detail });
     this.group = new Group();
     this.group.name = 'sets';
     this.loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -74,6 +74,8 @@ export class Scenery {
     this.busy -= 1;
   }
 
+  tune(detail) { Object.assign(this, detail); }
+
   /** @param {Vector3} eye on the line @returns {boolean} everything near is there */
   update(eye) {
     for (const set of this.sets) {
@@ -91,7 +93,7 @@ export class Scenery {
       }
       for (const c of set.cells) {
         const near = Math.max(0, c.ball.distanceToPoint(eye));
-        let level = set.levels.findIndex((l, i) => near < l * (c.now === i ? KEEP : 1));
+        let level = set.levels.findIndex((l, i) => near < l * (i < 2 ? this.scale : 1) * (c.now === i ? KEEP : 1));
         if (level < 0) level = 3;
         while (level < 3 && !c.levels[level]) level += 1;
         if (level === c.now) continue;
@@ -100,6 +102,7 @@ export class Scenery {
         c.now = level;
       }
     }
+    this.left = this.busy;
     return this.busy === 0;
   }
 }

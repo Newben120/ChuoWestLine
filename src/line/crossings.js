@@ -12,13 +12,13 @@ const ARMS = [['arm2', 2.5], ['arm3', 3.3], ['arm4', 4.4], ['arm5', 5.5], ['arm8
 const Y = new Vector3(0, 1, 0), T = new Matrix4(), R = new Matrix4();
 
 export class CrossingView {
-  static async load(base, line, crossings, made, coarse) {
-    return new CrossingView(await Parts.load(`${base}parts/`, ['crossings']), line, crossings, made, coarse);
+  static async load(base, line, crossings, made, scale) {
+    return new CrossingView(await Parts.load(`${base}parts/`, ['crossings']), line, crossings, made, scale);
   }
 
-  constructor(parts, line, crossings, made, coarse) {
+  constructor(parts, line, crossings, made, scale) {
     Object.assign(this, { crossings, made, parts });
-    this.scale = coarse ? 0.7 : 1;
+    this.scale = scale;
     this.down = line.tracks.get('down');
     this.up = line.tracks.get('up');
     this.group = new Group();
@@ -88,6 +88,8 @@ export class CrossingView {
       this.#add(c, 'warning', new Matrix4().makeBasis(x, Y, z).setPosition(q.x - x.x * 2.95, q.y - 0.76, q.z - x.z * 2.95));
     }
   }
+
+  tune(scale) { this.scale = scale; this.last = null; }
 
   /** @param {Vector3} eye in the frame of the line @param {Renderer} renderer @param {number} now seconds */
   update(eye, renderer, now) {

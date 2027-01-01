@@ -37,6 +37,13 @@ export class Pool {
     return i;
   }
 
+  grow(room) {
+    const { maxInstanceCount: old } = this.mesh;
+    if (room <= old) return;
+    this.mesh.setInstanceCount(room);
+    this.free += room - old;
+  }
+
   swap(i, name) { this.mesh.setGeometryIdAt(i, this.id.get(name)); }
 
   drop(i) {
@@ -47,17 +54,17 @@ export class Pool {
 }
 
 export class Yards {
-  static async load(base, looks, ground, tracks, coarse) {
+  static async load(base, looks, ground, tracks, detail) {
     const picture = async (f) => createImageBitmap(await fetch(`${base}parts/${f}`).then((r) => r.blob()), { premultiplyAlpha: 'none' });
     const [index, bytes, gltf, leaves, trees] = await Promise.all([
       fetch(`${base}world/yards.json`).then((r) => r.json()), fetch(`${base}world/yards.bin`).then((r) => r.arrayBuffer()), new GLTFLoader().loadAsync(`${base}parts/yards.glb`), picture('leaves.webp'), picture('trees.webp'),
     ]);
-    return new Yards(index, bytes, gltf.scene, [leaves, trees], looks, ground, tracks, coarse);
+    return new Yards(index, bytes, gltf.scene, [leaves, trees], looks, ground, tracks, detail);
   }
 
-  constructor(index, bytes, scene, pictures, looks, ground, tracks, coarse) {
+  constructor(index, bytes, scene, pictures, looks, ground, tracks, detail) {
     Object.assign(this, { index, bytes, ground, tracks });
-    this.reach = coarse ? { things: 260, trees: 700, near: 26, mid: 80, weeds: 24 } : { things: 430, trees: 1150, near: 48, mid: 150, weeds: 46 };
+    this.reach = detail;
     this.group = new Group();
     this.group.name = 'yards';
     this.sheets = Object.fromEntries(looks.sheets.map((s, i) => [s.name, i]));
@@ -65,12 +72,12 @@ export class Yards {
     this.wallWear = townMaterial(looks, blank);
     this.lineWear = new MeshStandardMaterial({ color: 0xc9c9c2, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     this.wire = wireMaterial();
-    this.#pools(scene, pictures, coarse);
+    this.#pools(scene, pictures, detail);
     this.squares = index.chunks.map((c) => ({ c, x: (c[0] + 0.5) * index.chunk, z: (c[1] + 0.5) * index.chunk, data: null, things: null, trees: null }));
     this.tiles = new Map();
   }
 
-  #pools(scene, [leaves, trees], coarse) {
+  #pools(scene, [leaves, trees], detail) {
     const hard = new Map(), soft = new Map(), tmp = new Color();
     for (const node of scene.children) {
       node.updateMatrixWorld(true);
@@ -128,8 +135,8 @@ export class Yards {
       for (let i = 0; i < n; i++) sway.set([g.boundingBox.max.y, g.attributes.uv.getX(i) < 0 ? 0 : 1], i * 2);
       g.setAttribute('sway2', new BufferAttribute(sway, 2));
     }
-    this.hard = new Pool(hard, frontMaterial(), coarse ? 2200 : 5000);
-    this.soft = new Pool(soft, leafMaterial(map, DoubleSide), coarse ? 9000 : 26000);
+    this.hard = new Pool(hard, frontMaterial(), detail.hard);
+    this.soft = new Pool(soft, leafMaterial(map, DoubleSide), detail.soft);
     this.soft.mesh.customDepthMaterial = leafShade(map, DoubleSide);
     this.group.add(this.hard.mesh, this.soft.mesh);
   }
@@ -341,14 +348,24 @@ export class Yards {
     for (const [k, list] of this.tiles) if (!wanted.has(k)) { this.#drop(list); this.tiles.delete(k); }
   }
 
+  /** Takes other distances. */
+  tune(detail) {
+    this.hard.grow(detail.hard);
+    this.soft.grow(detail.soft);
+    this.reach = detail;
+    this.whole = false;
+  }
+
   /** @param {Vector3} eye in the frame of the line @returns {boolean} everything near is there */
   update(eye, budget = 1) {
     let complete = true;
+    this.left = 0;
     const half = this.index.chunk / 2, { things, trees, near, mid } = this.reach;
     const list = this.squares.map((q) => [Math.hypot(Math.max(0, Math.abs(q.x - eye.x) - half), Math.max(0, Math.abs(q.z - eye.z) - half)), q]).sort((a, b) => a[0] - b[0]);
     for (const [d, q] of list) {
       if (d < trees && !q.trees) {
         complete = false;
+        this.left += 1;
         if (budget > 0) {
           if (!q.data) this.#read(q);
           this.#trees(q);
@@ -357,6 +374,7 @@ export class Yards {
       }
       if (d < things && !q.things) {
         complete = false;
+        this.left += 1;
         if (budget > 0) {
           this.#things(q);
           budget -= 1;
@@ -379,7 +397,7 @@ export class Yards {
     if (this.ground.settled) this.#weeds(eye);
     else this.whole = complete = false;
     for (const [d, q] of list) {
-      if (d > mid + 60) break;
+      if (d > Math.max(this.mid ?? 0, mid) + 60) break;
       for (const all of [q.trees, q.things?.list]) for (const t of all ?? []) {
         const e = Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z);
         const level = t.pool === this.hard ? (e < near ? 'near' : e < mid * 0.7 || !t.box ? 'far' : 'box') : e < near ? 'near' : e < mid ? 'far' : 'card';
@@ -388,6 +406,7 @@ export class Yards {
         t.pool.swap(t.i, `${t.name}_${level}`);
       }
     }
+    this.mid = complete ? mid : Math.max(this.mid ?? 0, mid);                   // after a change to shorter distances all have to be looked through once
     return complete;
   }
 }

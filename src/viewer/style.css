@@ -3,8 +3,9 @@
 html, body { height: 100%; overflow: hidden; background: #c9d8e6; color: var(--ink); overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
 #view:active { cursor: grabbing; }
-#load { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; background: #20262b; text-align: center; z-index: 5; transition: opacity .5s; }
-#load.done { opacity: 0; pointer-events: none; }
+#load { position: fixed; inset: 0; display: grid; place-content: center; gap: 12px; background: #20262b; text-align: center; z-index: 5; }
+#load.done { opacity: 0; pointer-events: none; transition: opacity .5s; }
+#load p { font-variant-numeric: tabular-nums; }
 #load progress { width: 220px; accent-color: var(--orange); }
 header { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); padding: 8px 14px 9px; background: var(--plate); border-left: 4px solid var(--orange); border-radius: 3px; pointer-events: none; font-variant-numeric: tabular-nums; }
 #hour { font-size: 24px; font-weight: 600; line-height: 1.15; }
@@ -62,6 +63,7 @@ dialog button { background: #353d44; }
 #trains strong { font-weight: 600; }
 #trains span { color: var(--soft); font-size: 13px; }
 .row, .row span { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.note { margin: 6px 0 0; font-size: 13px; opacity: .8; }
 .row + .row { margin-top: 6px; }
 input[type="time"] { font: inherit; font-size: 18px; color: var(--ink); background: #353d44; border: 0; border-radius: 3px; min-height: 40px; padding: 0 10px; }
 @media (pointer: coarse) {

@@ -14,6 +14,7 @@ const { chromium } = require('playwright');
     for (let i = 0; i < 400 && !app.fleet.services.some((q) => q.phase === 'boarding' && q.stops[q.at].name === '千種' && q.consist.units[0].kind === 'k20'); i++) frame(1, 0.1); frame(50, 0.1);
     const s = app.fleet.services.find((q) => q.phase === 'boarding' && q.stops[q.at].name === '千種' && q.consist.units[0].kind === 'k20'); if (!s) return 'no train ' + app.fleet.services.map((q) => q.run.no + q.phase + (q.stops[q.at]?.name ?? ''));
     say(s.run.no, s.stops[s.at].name, s.stops[s.at].side, s.stops[s.at].track, s.consist.cars.length, 'doors', JSON.stringify([...s.consist.cars[0].doors.opening]));
+    for (let i = 0; i < 80 && ![...s.consist.cars[1].doors.opening].some(([k, v]) => k.startsWith(s.stops[s.at].side) && v === 1); i++) frame(1, 0.1);      // each car has its own delay
     s.update = () => {};
     const car = s.consist.cars[1]; walker.beside(car.position, '千種'); frame(5); top = 0; say('start', where());
     app.offers()[0]?.act(); say('asked', walker.path.length, where());

@@ -16,14 +16,14 @@ const RAD = Math.PI / 180;
 
 export class Signage {
   /** @param {string} base @param {object} data data/signals.json @param {Line} line @param {Signals} signals */
-  static async load(base, data, line, signals, coarse) {
+  static async load(base, data, line, signals, scale) {
     const [parts, map] = await Promise.all([Parts.load(`${base}parts/`, ['signals']), new TextureLoader().loadAsync(`${base}${data.made.atlas.image}`)]);
-    return new Signage(parts, map, data.made, line, signals, coarse);
+    return new Signage(parts, map, data.made, line, signals, scale);
   }
 
-  constructor(parts, map, made, line, signals, coarse) {
+  constructor(parts, map, made, line, signals, scale) {
     Object.assign(this, { made, line, signals });
-    this.scale = coarse ? 0.7 : 1;
+    this.scale = scale;
     this.group = new Group();
     this.group.name = 'signage';
     const wear = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05 });
@@ -115,6 +115,8 @@ export class Signage {
       this.lights.set(i, on);
     });
   }
+
+  tune(scale) { this.scale = scale; this.last = null; }
 
   /** @param {Vector3} eye in the frame of the line @param {Renderer} renderer */
   update(eye, renderer) {

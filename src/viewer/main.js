@@ -40,12 +40,15 @@ import { Stock } from '../train/stock.js';
 import { plans, seconds } from '../train/timetable.js';
 import { Surroundings } from './ambience.js';
 import { Cameras } from './cameras.js';
+import { Gate } from './gate.js';
 import { Mark } from './mark.js';
 import { Memo } from './memo.js';
 import { Panel } from './panel.js';
+import { chosen, detail, keep } from './quality.js';
 import { Rider } from './rider.js';
 import { Sky } from './sky.js';
 import { distance, Sound } from './sound.js';
+import { Store } from './store.js';
 import { Walker } from './walker.js';
 
 const BASE = import.meta.env.BASE_URL;
@@ -55,6 +58,8 @@ const CAB_BOOST = 1.9;
 const DIAL = { speed: 140, pressure: 1000 };
 const NOTCHES = 5, BRAKES = 9;
 const RECENTRE = 600;
+const JUMP = 250;                        // metres between two pictures: the visitor has been put somewhere else
+const CORE = /^(k20\/[^/]*\d\.glb|parts\/.*glb|trains\/.*bin|world\/[a-z]*\.bin|sets\/index)/;
 const DOORWAY = 3;                       // metres from which one can step into the train
 
 const $ = (id) => document.getElementById(id);
@@ -75,7 +80,7 @@ class Pace {
     Object.assign(this, { renderer, steps: [1, 0.85, 0.72, 0.6].map((k) => Math.max(1, most * k)), at: 0, sum: 0, n: 0, calm: 0, tries: 0 });
   }
 
-  /** @param {number} ms since the last picture @returns {boolean} the size has changed */
+  /** @param {number} ms since the last picture @returns {boolean} the size or the distances have to change */
   tick(ms) {
     if (ms > 250) return false;                                              // the page was asleep or something was loaded
     this.sum += ms;
@@ -85,6 +90,7 @@ class Pace {
     this.sum = this.n = 0;
     this.calm = mean < 17.6 ? this.calm + 1 : 0;
     const old = this.at;
+    if (mean > 21 && this.at === this.steps.length - 1 && !this.slow) return this.slow = true;     // fewer pixels are not enough: shorter distances
     if (mean > 21 && this.at < this.steps.length - 1) { this.at += 1; this.calm = 0; } else if (this.calm > 8 && this.at > 0 && this.tries < 3) { this.at -= 1; this.tries += 1; this.calm = 0; }
     if (old === this.at || this.steps[old] === this.steps[this.at]) return false;
     this.renderer.setPixelRatio(this.steps[this.at]);
@@ -95,22 +101,25 @@ class Pace {
 class App {
   constructor() {
     this.coarse = matchMedia('(pointer: coarse)').matches;
+    this.store = new Store(BASE);
+    this.gate = new Gate(this, $('load'));
+    this.memo = new Memo(this);
+    this.quality = chosen(query.get('quality'));
+    if (this.quality === 'best' && this.memo.broken) { this.quality = 'auto'; keep('auto'); this.eased = true; }
+    this.detail = { ...detail(this.quality, this.coarse), ...JSON.parse(query.get('detail') ?? '{}') };      // ?detail={…}: other distances, for checks
     this.renderer = new WebGLRenderer({ canvas: $('view'), antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
-    const pixels = Math.min(devicePixelRatio, Number(query.get('pixels')) || 2);
-    this.renderer.setPixelRatio(pixels);
-    this.rate = query.has('pixels') || query.has('still') ? null : new Pace(this.renderer, pixels);
+    this.#pixels();
     this.scene = new Scene();
     this.world = new Group();                    // everything on the line; moved so that the camera stays near the middle of the numbers
     this.scene.add(this.world);
     this.origin = new Vector3();
     this.camera = new PerspectiveCamera(50, 1, 0.3, 40000);
-    this.sky = new Sky(this.renderer, this.scene, this.coarse ? 2048 : 4096);
+    this.sky = new Sky(this.renderer, this.scene, this.detail.shadow);
     this.sound = new Sound(BASE);
     this.pace = 1;
-    this.memo = new Memo(this);
     const { found } = location.search ? {} : this.memo;
     this.found = found;
     this.day = (query.get('day') ?? found?.day) === 'holiday' ? 'holiday' : 'weekday';
@@ -125,18 +134,18 @@ class App {
   }
 
   async load() {
-    const progress = (v) => { $('load').querySelector('progress').value = v; };
+    const { detail: d, store } = this;
+    const there = this.gate.files(store, [/^parts\/(signals|crossings|pylons)\.glb/, CORE].map((t) => store.names(t)).flat().filter((n, i, l) => l.indexOf(n) === i).reduce((s, n) => s + store.size(n), 0), 0.6);
     forgetShapes();
     await lean(this.renderer, BASE, this.coarse || query.has('astc'));
     const [{ formation, errors }, ground, parts, scenery, town, ...stocks] = await Promise.all([
       loadFormation({
         formation: formationData, displays, dimensions, interior, lampLights: false, resolveUrl: (def) => `${BASE}k20/${def.id}.glb`,
-        onProgress: ({ loaded, total }) => progress(total ? 0.8 * loaded / total : 0.1),
       }),
-      Ground.load(`${BASE}world/`, this.coarse),
+      Ground.load(`${BASE}world/`, d.ground),
       Parts.load(`${BASE}parts/`, ['track', 'catenary']),
-      Scenery.load(`${BASE}sets/`, this.coarse),
-      Town.load(BASE, this.coarse),
+      Scenery.load(`${BASE}sets/`, d.sets),
+      Town.load(BASE, d.town),
       Stock.load(`${BASE}trains/`, 'k20'),
       Stock.load(`${BASE}trains/`, 'a4'),
     ]);
@@ -145,26 +154,26 @@ class App {
     restSigns(formation.displays);
     this.ground = ground;
     ground.send = (t) => this.renderer.initTexture(t);
-    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, this.coarse ? { fine: 14, stones: 8 } : { fine: 24, stones: 14 }, this.line.decks, this.line.slabs);
+    this.rails = new Rails([...this.line.tracks.values()], parts, trackSpec, d.rails, this.line.decks, this.line.slabs);
     this.scenery = scenery;
     this.town = town;
-    this.yards = await Yards.load(BASE, town.looks, ground, (x, z, r) => this.line.near(x, z, r), this.coarse);
+    this.yards = await Yards.load(BASE, town.looks, ground, (x, z, r) => this.line.near(x, z, r), d.yards);
     ground.things = (cx, cz) => ({ houses: town.houses(cx, cz), trees: this.yards.trees(cx, cz) });
     this.structures = new Structures(this.line);
-    this.catenary = new Catenary(this.line, parts, catenary);
+    this.catenary = new Catenary(this.line, parts, catenary, d.catenary);
     this.signals = new Signals(this.line, signalData.made.signals);
     this.crossings = new Crossings(this.line, crossingData);
     [this.signage, this.crossingView, this.power] = await Promise.all([
-      Signage.load(BASE, signalData, this.line, this.signals, this.coarse), CrossingView.load(BASE, this.line, this.crossings, crossingData.made, this.coarse),
-      Power.load(BASE, powerData, this.coarse),
+      Signage.load(BASE, signalData, this.line, this.signals, d.signs), CrossingView.load(BASE, this.line, this.crossings, crossingData.made, d.signs),
+      Power.load(BASE, powerData, d.power),
     ]);
     formation.cars.forEach((c) => shadowsOfLargeParts(c.root));
     this.hero = new Hero(formation);
     this.fleet = new Fleet({
       line: this.line, signals: this.signals, crossings: this.crossings, stocks: new Map(stocks.map((s) => [s.id, s])), hero: this.hero, displays, motion: interior.doorway.motion,
-      plans: plans(this.line, timetable, this.day), light: this.coarse ? 300 : 450,
+      plans: plans(this.line, timetable, this.day), light: d.trains,
     });
-    this.parked = new Parked(this.line, this.fleet.stocks, depot, interior.doorway.motion, this.coarse ? { near: 30, most: 3 } : { near: 52, most: 8 });
+    this.parked = new Parked(this.line, this.fleet.stocks, depot, interior.doorway.motion, d.parked);
     this.fleet.heard = (type, detail, service) => this.#heard(type, detail, service);
     this.boards = new Boards(scenery.sets);
     this.pits = new Pits(scenery.sets, ground.group);
@@ -188,8 +197,47 @@ class App {
     this.still = query.has('still');
     wind.windTime.value = Number(query.get('wind') ?? 40);
     this.renderer.setAnimationLoop((t) => this.frame(t));
-    progress(1);
-    $('load').classList.add('done');
+    this.gate.opened = () => {
+      this.#fill();
+      if (this.eased) this.panel.tell('「最高」で止まってしまったので、画質を「自動」に戻しました');
+    };
+    there();
+  }
+
+  /** What is still missing for the rest of the line comes in quietly: nothing has to be waited for on the way. */
+  #fill() {
+    this.gate.opened = null;
+    const { store, scenery } = this, { eye } = this.cameras, by = (list) => list.sort((a, b) => a.at.distanceTo(eye) - b.at.distanceTo(eye)), skins = this.coarse || query.has('astc');
+    store.fill([...(skins ? store.names(/^astc\/k20_interior/) : []), ...store.names(/^k20\/.*interior\.glb/), ...by([...scenery.sets]).flatMap((s) => [`sets/${s.name}.glb`, ...(skins ? [`astc/sets_${s.name}.bin`] : [])]), ...store.names(/^world\/cover/)]);
+  }
+
+  #pixels() {
+    const most = Math.min(devicePixelRatio, Number(query.get('pixels')) || this.detail.pixels);
+    this.renderer.setPixelRatio(most);
+    this.rate = query.has('pixels') || query.has('still') || this.quality !== 'auto' ? null : new Pace(this.renderer, most);
+  }
+
+  /** @param {'auto'|'middle'|'best'} id see quality.js */
+  setQuality(id) {
+    if (id === this.quality) return;
+    this.quality = id;
+    keep(id);
+    this.#pixels();
+    this.#resize();
+    this.tune(detail(id, this.coarse));
+    this.gate.close();
+  }
+
+  /** Takes the distances at which the simpler shapes begin. */
+  tune(d) {
+    this.detail = d;
+    this.sky.size(Math.min(d.shadow, this.renderer.capabilities.maxTextureSize));
+    for (const k of ['rails', 'town', 'yards', 'ground', 'catenary', 'power']) this[k].tune(d[k]);
+    this.scenery.tune(d.sets);
+    this.signage.tune(d.signs);
+    this.crossingView.tune(d.signs);
+    this.fleet.light = d.trains;
+    this.parked.sight = d.parked;
   }
 
   /** Where the visit starts; the address can say so for checks and for pictures: ?t=13:25&at=千種&view=walk, ?train=143M&view=cab&u=5000&v=60 */
@@ -429,8 +477,9 @@ class App {
   }
 
   frame(time) {
-    if (this.last && this.rate?.tick(time - this.last)) this.#resize();
-    const dt = Math.min((time - (this.last ?? time)) / 1000, 0.1);
+    const covered = this.gate.on;
+    if (this.last && !covered && this.rate?.tick(time - this.last)) { this.#resize(); if (this.rate.slow) this.tune(detail('auto', this.coarse, 0.7)); }
+    const dt = covered ? 0 : Math.min((time - (this.last ?? time)) / 1000, 0.1), many = this.still ? 60 : covered ? 4 : 1;
     this.last = time;
     const { cameras, hero } = this;
     const inside = () => (cameras.id === 'window' ? this.rider.car : cameras.room === 'cab' ? this.lead.pose : null);
@@ -445,6 +494,8 @@ class App {
     cameras.enter(now ? hero.car(now.index) : null);
     if (this.rider.car && hero.unit === this.rider.car.unit) this.rider.show((i) => hero.car(i));
     const open = cameras.id === 'window' ? this.rider.openness : 0;
+    const moved = this.stood && this.stood.distanceTo(eye) > JUMP;
+    (this.stood ??= new Vector3()).copy(eye);
     if (eye.distanceTo(this.origin) > RECENTRE) {
       this.origin.copy(eye).round();
       this.world.position.copy(this.origin).negate();
@@ -456,27 +507,27 @@ class App {
     for (const c of hero.unit?.cars ?? []) {
       const car = hero.car(c.index);
       const d = distance(c.position, eye);
-      const near = d < (now ? 34 : 17);
+      const near = d < (now ? Math.max(34, this.detail.saloon) : this.detail.saloon);
       if (near) this.saloon(car);
       if (near && !car.saloon) ready = false;
       if (!car.saloon) continue;
       if (near !== car.saloon.root.visible) car.showSaloon(near);
       if (near) car.saloon.thin(car.root.worldToLocal(eye.clone().sub(this.origin)).z, 1, d < 12);
     }
-    this.rails.update(eye, this.still ? 40 : 3);
+    this.rails.update(eye, this.still ? 40 : covered ? 8 : 3);
     this.structures.update(eye);
     this.pits.update(eye);
     this.boards.update(this.fleet.plans, this.fleet.now, eye);
     this.signage.update(eye, this.renderer);
     this.crossingView.update(eye, this.renderer, this.fleet.now);
     this.power.update(eye);
-    const strung = this.catenary.update(eye, this.still ? 60 : 1);
+    const strung = this.catenary.update(eye, many);
     const built = this.scenery.update(eye) && strung;
-    const housed = this.town.update(eye, this.still ? 60 : 1) & this.yards.update(eye, this.still ? 60 : 1);
+    const housed = this.town.update(eye, many) & this.yards.update(eye, many);
     this.settled = this.ground.update(eye) && built && housed;
     blow(this.still ? 0 : dt * steps, this.#passing(eye), this.camera.position);
     this.sky.follow(cameras.shade.clone().sub(this.origin));
-    this.sky.reach(cameras.reach);
+    this.sky.reach(cameras.reach * (this.detail.shade ?? 1));
     const { room } = cameras;
     this.renderer.toneMappingExposure = EXPOSURE[room] + (EXPOSURE.out - EXPOSURE[room]) * open;
     this.#noise(eye, room);
@@ -484,6 +535,8 @@ class App {
     this.mark.update(dt);
     this.memo.update();
     this.panel.update();
+    if (moved && !covered && !this.still && !this.settled) this.gate.close();
+    if (this.gate.on && this.gate.tick([this.rails, this.catenary, this.scenery, this.town, this.yards, this.ground].reduce((s, o) => s + o.left, ready ? 0 : 1), this.settled && ready)) return;
     if (this.still && !(this.settled && ready)) return;                      // pictures for checks: only the finished one
     this.renderer.render(this.scene, this.camera);
     this.drawn = (this.drawn ?? 0) + 1;

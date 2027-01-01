@@ -9,8 +9,6 @@ import { GUST, wind } from './wind.js';
 // Ground and water from public/world (tools/build_terrain.py), in squares that load round the camera. Three small pictures of each
 // square say what covers it (tools/build_ground.py); asphalt, soil, grass and crops are drawn from public/world/soils.webp.
 
-const PICTURE = 1700;                    // squares closer than this wear their picture
-const FULL = 900;                        // farther off the ground is drawn with few points
 const SEA = -50;
 const SHADE = 512, LEAST = 192;          // pixels: the picture of the shade of a square, and the smallest picture of its cover
 export class Ground {
@@ -31,7 +29,7 @@ export class Ground {
     this.busy = 0;
   }
 
-  static async load(base, coarse) {
+  static async load(base, detail) {
     const [manifest, bytes, far, list, sheets] = await Promise.all([
       fetch(`${base}ground.json`).then((r) => r.json()),
       fetch(`${base}ground.bin`).then((r) => r.arrayBuffer()),
@@ -41,7 +39,7 @@ export class Ground {
     ]);
     const soils = sheets.isTexture ? sheets : Object.assign(layers(sheets, list.size, list.across, list.sheets.length, SRGBColorSpace), { wrapS: RepeatWrapping, wrapT: RepeatWrapping });
     const ground = new Ground(base, manifest, bytes, soils);
-    ground.steps = coarse ? [250, 700] : [700, Infinity];                    // from here on the pictures of the cover are half and a quarter as wide
+    ground.detail = detail;
     ground.#far(new Int16Array(far));
     return ground;
   }
@@ -212,10 +210,14 @@ export class Ground {
     this.group.add(mesh);
   }
 
+  /** @param {{steps: number[], full: number, picture: number}} detail steps: from there on the pictures of the cover are half and a quarter as wide;
+   *   full: farther off the ground is drawn with few points; picture: squares closer than this wear their picture */
+  tune(detail) { this.detail = detail; }
+
   /** Fineness of the pictures of a square: 0 = full, 1 = half, 2 = a quarter. */
   #fineness(c, eye, slack = 1) {
     const off = Math.max(Math.abs(c.centre.x - eye.x), Math.abs(c.centre.z - eye.z)) - this.manifest.chunk / 2;
-    return this.steps.filter((d) => off > d * slack).length;
+    return this.detail.steps.filter((d) => off > d * slack).length;
   }
 
   #strip(c) {
@@ -336,7 +338,7 @@ export class Ground {
         (this.blocks.get(k) ?? this.blocks.set(k, { list: [], mesh: null }).get(k)).list.push(c);
       }
     }
-    const out = new Set();
+    const out = new Set(), { picture: PICTURE } = this.detail;
     for (const b of this.blocks.values()) {
       const far = b.list.every((c) => !c.picture && Math.hypot(c.centre.x - eye.x, c.centre.z - eye.z) > PICTURE);
       if (far && !b.mesh) {
@@ -397,6 +399,8 @@ export class Ground {
   /** @param {Vector3} eye in the frame of the line @returns {boolean} everything near is there */
   update(eye) {
     let complete = this.busy === 0;
+    this.left = this.busy;
+    const { full: FULL, picture: PICTURE } = this.detail;
     const list = this.chunks.map((c) => [Math.hypot(c.centre.x - eye.x, c.centre.z - eye.z), c]).sort((a, b) => a[0] - b[0]);
     const joined = this.#join(eye);
     for (const [d, c] of list) {
@@ -410,7 +414,7 @@ export class Ground {
       if (d < PICTURE) {
         const step = this.#fineness(c, eye);
         if (!c.picture || step < c.step || this.#fineness(c, eye, 1.4) > c.step) {
-          if (!c.picture || step < c.step) complete = false;
+          if (!c.picture || step < c.step) { complete = false; this.left += 1; }
           if (this.busy < 4) this.#dress(c, step);
         }
       } else if (d > PICTURE * 1.35 && c.picture) {

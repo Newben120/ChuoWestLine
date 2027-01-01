@@ -1,7 +1,14 @@
 import { clock, seconds } from '../train/timetable.js';
+import { QUALITIES } from './quality.js';
 
 const $ = (id) => document.getElementById(id);
 const SETS = { '211K0': '211系', '211K100': '211系', '313B0': '313系', '313B100': '313系', '313B200': '313系', '313B400': '313系', '313B500': '313系', 383: '383系' };
+
+const NOTE = {
+  auto: 'この端末に合わせます。動きが重いときは自動で軽くします。',
+  middle: '軽くします。電池を長もちさせたいときにも。',
+  best: '簡易モデルは、見分けがつかない遠くでだけ使います。重いので、動きが遅くなることがあります。',
+};
 
 const button = (label, act, pressed) => {
   const b = document.createElement('button');
@@ -49,6 +56,11 @@ export class Panel {
       $('paces').append(b);
       return [n, b];
     });
+    this.qualities = QUALITIES.map(([id, label]) => {
+      const b = button(label, () => { $('menu').close(); app.setQuality(id); }, app.quality === id);
+      $('qualities').append(b);
+      return [id, b];
+    });
     this.sound = button('', () => { app.sound.setOn(!app.sound.on); this.fill(); });
     $('sounds').append(this.sound);
     $('bare').addEventListener('click', () => $('bare').textContent = document.body.classList.toggle('bare') ? '表示を戻す' : '表示を隠す');
@@ -71,6 +83,8 @@ export class Panel {
     $('time').value = clock(app.fleet.now).padStart(5, '0');
     this.days.forEach(([id, b]) => b.setAttribute('aria-pressed', id === app.day));
     this.paces.forEach(([n, b]) => b.setAttribute('aria-pressed', n === app.pace));
+    this.qualities.forEach(([id, b]) => b.setAttribute('aria-pressed', id === app.quality));
+    $('quality').textContent = NOTE[app.quality];
     this.sound.textContent = app.sound.on ? '音を切る' : '音を出す';
     $('trains').replaceChildren(...app.fleet.services.filter((s) => s.phase !== 'waiting').sort((a, b) => (a.run.dir + a.run.no).localeCompare(b.run.dir + b.run.no)).map((s) => {
       const li = document.createElement('li');
@@ -89,6 +103,13 @@ export class Panel {
     $('hint').textContent = '座席をタップで座る・奥の扉をタップで隣の車両へ';
     $('hint').classList.remove('done');
     setTimeout(() => $('hint').classList.add('done'), 6000);
+  }
+
+  /** @param {string} line said once at the foot of the view */
+  tell(line) {
+    $('hint').textContent = line;
+    $('hint').classList.remove('done');
+    setTimeout(() => $('hint').classList.add('done'), 8000);
   }
 
   #where(s) {

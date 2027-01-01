@@ -24,19 +24,19 @@ function skeleton({ bars, high }, painted) {
 }
 
 export class Power {
-  static async load(base, data, coarse) { return new Power(await Parts.load(`${base}parts/`, ['pylons']), data, coarse); }
+  static async load(base, data, detail) { return new Power(await Parts.load(`${base}parts/`, ['pylons']), data, detail); }
 
-  constructor(parts, { towers, lines, made }, coarse) {
+  constructor(parts, { towers, lines, made }, detail) {
     this.group = new Group();
     this.group.name = 'power';
-    this.near = coarse ? 130 : 220;
-    this.reach = coarse ? 2200 : 3200;
+    this.reach = detail.reach;
+    this.edge = { value: detail.near };
     const stand = ([x, y, z, turn, high, kind]) => {
       const k = high / made[kind].high;
       return new Matrix4().makeRotationY(turn).scale(new Vector3(k, k, k)).setPosition(x, y, z);
     };
     this.towers = towers.map((t) => ({ kind: t[5], x: t[0], z: t[2], matrix: stand(t), id: -1 }));
-    this.bars = wireMaterial(this.near);
+    this.bars = wireMaterial(this.edge);
     this.wire = wireMaterial();
     for (const kind of Object.keys(made)) {
       const own = this.towers.filter((t) => t.kind === kind);
@@ -46,7 +46,7 @@ export class Power {
       Object.assign(mesh, { frustumCulled: false, renderOrder: 2 });
       this.group.add(mesh);
     }
-    this.pool = new Pool(new Map(Object.keys(made).map((k) => [k, parts.merged(`${k}_near`)])), new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), 12);
+    this.pool = new Pool(new Map(Object.keys(made).map((k) => [k, parts.merged(`${k}_near`)])), new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2 }), detail.room);
     this.group.add(this.pool.mesh);
     this.#string(lines, made);
   }
@@ -80,12 +80,19 @@ export class Power {
     });
   }
 
+  tune(detail) {
+    this.pool.grow(detail.room);
+    this.reach = detail.reach;
+    this.edge.value = detail.near;
+    this.last = null;
+  }
+
   update(eye) {
     if (this.last && this.last.distanceTo(eye) < 5) return;
     (this.last ??= new Vector3()).copy(eye);
     for (const m of this.cells) m.visible = m.position.distanceTo(eye) - m.geometry.boundingSphere.radius < this.reach;
     for (const t of this.towers) {
-      const close = Math.hypot(t.x - eye.x, t.z - eye.z) < this.near + 12;
+      const close = Math.hypot(t.x - eye.x, t.z - eye.z) < this.edge.value + 12;
       if (close === t.id >= 0) continue;
       if (close) t.id = this.pool.add(t.kind, t.matrix);
       else { this.pool.drop(t.id); t.id = -1; }

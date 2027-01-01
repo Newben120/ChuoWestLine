@@ -36,14 +36,15 @@ export function ribbons(wires, origin, thick, own) {
 }
 
 /** Ribbons that face the eye. A wire thinner than a pixel is drawn one pixel wide and paler instead of breaking into dots.
- *  Works with instances too. @param {number} [near] instances closer than this are not drawn */
-export function wireMaterial(near = 0) {
+ *  Works with instances too. @param {{value: number}} [near] instances closer than this are not drawn */
+export function wireMaterial(near = null) {
   const m = new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: 2 });
   m.userData.size = { value: new Vector2(1280, 720) };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.size = m.userData.size;
+    if (near) shader.uniforms.near_ = near;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 along;\nattribute vec2 corner;\nuniform vec2 size;\nvarying float vThin;\nvarying float vAcross;')
+      .replace('#include <common>', '#include <common>\nattribute vec3 along;\nattribute vec2 corner;\nuniform vec2 size;\nuniform float near_;\nvarying float vThin;\nvarying float vAcross;')
       .replace('#include <project_vertex>', `
         #ifdef USE_INSTANCING
           mat4 place = modelViewMatrix * instanceMatrix;
@@ -62,7 +63,7 @@ export function wireMaterial(near = 0) {
         vThin = corner.y / pixel;                                                                     // half its true width in pixels
         gl_Position = projectionMatrix * mvPosition;
         #ifdef USE_INSTANCING
-          if (length(place[3].xyz) < ${near.toFixed(1)}) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          if (length(place[3].xyz) < near_) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vThin;\nvarying float vAcross;')
@@ -70,6 +71,6 @@ export function wireMaterial(near = 0) {
         float half_ = max(vThin, 0.75);
         diffuseColor.a *= clamp(half_ + 0.5 - abs(vAcross), 0.0, 1.0) * min(1.0, vThin / 0.75);`);
   };
-  m.customProgramCacheKey = () => `wire ${near}`;
+  m.customProgramCacheKey = () => 'wire';
   return m;
 }

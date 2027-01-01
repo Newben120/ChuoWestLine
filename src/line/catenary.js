@@ -7,7 +7,6 @@ import { ribbons, wireMaterial } from './wires.js';
 
 const CELL = 400;                        // metres of line built together
 const SIGHT = 3200;
-const NEAR = 85;                         // supports this near are shown with every insulator
 const CLUSTER = 9;                       // tracks farther apart than this do not share a beam...
 const SPAN = 24;                         // ...and a beam this long gets a pole in the middle, where there is room for one
 const WIDE = 75;
@@ -15,8 +14,8 @@ const WIDE = 75;
 const UP = new Vector3(0, 1, 0);
 
 export class Catenary {
-  /** @param {Line} line @param {Parts} parts @param {object} data data/catenary.json */
-  constructor(line, parts, data) {
+  /** @param {Line} line @param {Parts} parts @param {object} data data/catenary.json @param {number} near metres up to which the supports are shown with every part */
+  constructor(line, parts, data, near) {
     this.group = new Group();
     this.group.name = 'catenary';
     this.line = line;
@@ -28,6 +27,7 @@ export class Catenary {
     this.cells = new Map();
     for (const u of [...this.supports, ...this.yards.flat()]) this.#cell(Math.floor(u.s / CELL)).supports.push(u);
     this.#string();
+    this.edge = { value: near };                                          // supports this near are shown with every insulator
     this.far = this.#sieve(parts.coat);
     this.wire = wireMaterial();
     this.shown = new Map();
@@ -42,9 +42,10 @@ export class Catenary {
   #sieve(material) {
     const m = material.clone();
     m.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 home;')
+      shader.uniforms.edge = this.edge;
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 home;\nuniform float edge;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          if (distance((modelMatrix * vec4(home, 1.0)).xyz, cameraPosition) < ${NEAR.toFixed(1)}) transformed *= 0.0;`);
+          if (distance((modelMatrix * vec4(home, 1.0)).xyz, cameraPosition) < edge) transformed *= 0.0;`);
     };
     m.customProgramCacheKey = () => 'catenary far';
     return m;
@@ -437,15 +438,19 @@ export class Catenary {
     cell.node.updateMatrixWorld(true);
   }
 
+  tune(near) { this.edge.value = near; }
+
   /** @param {Vector3} eye on the line @param {number} [budget] cells or supports built now @returns {boolean} nothing left to build */
   update(eye, budget = 1) {
     let left_ = budget, done = true;
+    const { value: NEAR } = this.edge;
+    this.left = 0;
     for (const cell of this.cells.values()) {
       const p = cell.supports[Math.floor(cell.supports.length / 2)]?.home ?? cell.wires[0]?.[1];
       if (!p) continue;
       const d = p.distanceTo(eye);
       if (d < SIGHT && !cell.node) {
-        if (left_ > 0) { this.#raise(cell); left_ -= 1; } else done = false;
+        if (left_ > 0) { this.#raise(cell); left_ -= 1; } else { done = false; this.left += 1; }
       } else if (d > SIGHT * 1.3 && cell.node) {
         cell.node.children.forEach((m) => m.geometry.dispose());
         cell.node.removeFromParent();
@@ -455,8 +460,8 @@ export class Catenary {
       for (const u of cell.supports) {
         const near = u.home.distanceTo(eye) < NEAR + 6;
         if (near && !this.shown.has(u)) {
-          if (left_ <= 0) { done = false; continue; }
-          left_ -= 1;
+          if (left_ <= 0) { done = false; this.left += 1; continue; }
+          left_ -= 0.25;
           const m = new Mesh(this.#gather([u], u.home, false), this.parts.coat);
           m.position.copy(u.home);
           m.castShadow = m.receiveShadow = true;

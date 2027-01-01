@@ -241,7 +241,7 @@ export class Turnouts {
         budget -= 1;
       }
       if (t.node) t.node.visible = d < reach;
-      if (t.node && d > 1500) {
+      if (t.node && d > Math.max(1500, reach * 1.3)) {
         t.node.removeFromParent();
         t.node.children.forEach((m) => { if (m.isMesh) m.geometry.dispose(); });
         t.node = t.blades = null;

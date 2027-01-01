@@ -59,6 +59,22 @@ function pixels(texture) {
 const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const display = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
 
+const means = new Map();
+/** Mean of one channel of a picture (1 = green, 2 = blue), for surfaces whose gloss stands in a picture. */
+function mean(map, channel) {
+  if (!map?.image) return 1;
+  const key = `${map.source.uuid}${channel}`;
+  if (!means.has(key)) {
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d');
+    x.drawImage(map.image, 0, 0, 64, 64);
+    const d = x.getImageData(0, 0, 64, 64).data;
+    let s = 0;
+    for (let i = channel; i < d.length; i += 4) s += d[i];
+    means.set(key, s / 4096 / 255);
+  }
+  return means.get(key);
+}
+
 /** One mesh as plain arrays in the frame of the car. */
 function read(mesh, material, opts, root, slide) {
   const g = mesh.geometry;
@@ -95,7 +111,7 @@ function read(mesh, material, opts, root, slide) {
   }
   const index = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: p.count }, (_, i) => i);
   if (flip) for (let i = 0; i < index.length; i += 3) [index[i], index[i + 1]] = [index[i + 1], index[i]];
-  return { P, N, C, UV, index, metal: material.metalness ?? 0, rough: material.roughness ?? 0.8, slide, double: material.side === 2, count: p.count };
+  return { P, N, C, UV, index, metal: (material.metalness ?? 0) * mean(material.metalnessMap, 2), rough: (material.roughness ?? 0.8) * mean(material.roughnessMap, 1), slide, double: material.side === 2, count: p.count };
 }
 
 /** Joins vertices at the same place with nearly the same normal and colour, then takes triangles away. */

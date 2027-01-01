@@ -37,7 +37,7 @@ import { Conductor, Driver } from '../train/crew.js';
 import { Fleet, Hero } from '../train/fleet.js';
 import { Parked } from '../train/parked.js';
 import { Stock } from '../train/stock.js';
-import { plans, seconds } from '../train/timetable.js';
+import { clock, plans, seconds } from '../train/timetable.js';
 import { Surroundings } from './ambience.js';
 import { Cameras } from './cameras.js';
 import { Gate } from './gate.js';
@@ -428,6 +428,19 @@ class App {
       return new Vector3(p.x + p.tz / l * off, p.y + up, p.z - p.tx / l * off);
     };
     this.cameras.fixed = { eye: place(eye), to: place(to), fov };
+  }
+
+  /** The view of this moment in words that bring it back, also in tools/photo.mjs. */
+  spot() {
+    const { cameras, camera, service, line, fleet, walker } = this;
+    const place = (v) => {
+      const { s } = line.main.nearest(v.x, v.z), p = line.main.at(s), l = Math.hypot(p.tx, p.tz);
+      return [s, ((v.x - p.x) * p.tz - (v.z - p.z) * p.tx) / l, v.y - p.y].map((n) => n.toFixed(3)).join();
+    };
+    const to = camera.getWorldDirection(new Vector3()).multiplyScalar(20).add(cameras.eye), aboard = service && cameras.id !== 'walk';
+    const ride = aboard ? [`train=${service.run.no}`, `view=${cameras.id}`, ...(service.phase === 'running' ? [`u=${service.train.u.toFixed(2)}`, `v=${service.train.speed.toFixed(1)}`] : [])] : [];
+    const words = [`t=${clock(fleet.now, true)}`, `day=${this.day}`, ...ride, `eye=${place(cameras.eye)}`, `to=${place(to)}`, `fov=${camera.fov.toFixed(1)}`, `shape=${camera.aspect.toFixed(3)}`];
+    return `${aboard ? `${service.run.no}の${cameras.views[cameras.id].label}` : walker.place.station} ?${words.join('&')}`;
   }
 
   /** What one can do here. @returns {{label: string, act: () => void}[]} */

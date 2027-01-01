@@ -63,6 +63,14 @@ export class Panel {
     });
     this.sound = button('', () => { app.sound.setOn(!app.sound.on); this.fill(); });
     $('sounds').append(this.sound);
+    $('copy').append(button('コピー', async (b) => {
+      const field = $('spot');
+      field.focus();
+      field.setSelectionRange(0, field.value.length);
+      const done = await navigator.clipboard?.writeText(field.value).then(() => true, () => false) || document.execCommand('copy');
+      b.textContent = done ? 'コピーしました' : '長押しでコピー';
+      setTimeout(() => b.textContent = 'コピー', 3000);
+    }));
     $('bare').addEventListener('click', () => $('bare').textContent = document.body.classList.toggle('bare') ? '表示を戻す' : '表示を隠す');
     $('head').addEventListener('click', () => $('head').setAttribute('aria-expanded', document.body.classList.toggle('more')));
   }
@@ -85,6 +93,7 @@ export class Panel {
     this.paces.forEach(([n, b]) => b.setAttribute('aria-pressed', n === app.pace));
     this.qualities.forEach(([id, b]) => b.setAttribute('aria-pressed', id === app.quality));
     $('quality').textContent = NOTE[app.quality];
+    $('spot').value = app.spot();
     this.sound.textContent = app.sound.on ? '音を切る' : '音を出す';
     $('trains').replaceChildren(...app.fleet.services.filter((s) => s.phase !== 'waiting').sort((a, b) => (a.run.dir + a.run.no).localeCompare(b.run.dir + b.run.no)).map((s) => {
       const li = document.createElement('li');

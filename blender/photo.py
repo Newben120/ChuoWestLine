@@ -20,6 +20,7 @@ flags = dict((a[2:].split('=', 1) + [True])[:2] for a in sys.argv[1:] if a.start
 folder, out = [a for a in sys.argv[1:] if not a.startswith('--')]
 T0, INFO = time.time(), json.load(open(os.path.join(folder, 'photo.json')))
 W, H, WIDE, HIGH = (INFO[k] for k in ('W', 'H', 'width', 'height'))
+WIDE, HIGH = WIDE // int(flags.get('small', 1)), HIGH // int(flags.get('small', 1))  # --small=3: a quick look
 VIEW = np.array(INFO['matrix'], dtype=np.float64).reshape(4, 4).T[:3, :3]          # camera to world, three.js axes
 UP = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=np.float64)                # three.js (y up) to Blender (z up)
 TURN = UP @ VIEW                                                                   # the camera stands at the origin
@@ -30,7 +31,8 @@ RAY, POWER = (1, 0.945, 0.86), 4.6
 
 
 def say(*a):
-    print(f'  blender {time.time() - T0:.0f}s', *a, flush=True)
+    held = int(open('/proc/self/statm').read().split()[1]) * 4096 / 1e9 if os.path.exists('/proc/self/statm') else 0
+    print(f'  blender {time.time() - T0:.0f}s {held:.1f} GB', *a, flush=True)
 
 
 # --- the sky of the viewer ------------------------------------------------------------------------------------------
@@ -107,19 +109,56 @@ def dots(name):
 
 # --- the shapes ----------------------------------------------------------------------------------------------------
 
-def shapes():
+PLAIN = {'earth': (0.27, 0.25, 0.2), 'platform': (0.27, 0.27, 0.26)}              # where the colours of the corners mean something else
+
+
+def corners(s, f):
+    n, k = s['points'], s['stride']
+    a = np.frombuffer(f[s['at']:s['at'] + n * k * 4], dtype=np.float32).reshape(n, k)
+    at, c = {}, 0
+    for name, size in s['names']:
+        at[name] = a[:, c:c + size]
+        c += size
+    tint = np.ones((n, 3), np.float32)
+    v = at.get('vPaint', at.get('vColor'))
+    if v is not None and s['way'] not in PLAIN:
+        tint[:] = np.clip(v[:, :3], 0, 1)
+    return at, v, tint * np.array(s['tint'], np.float32)
+
+
+def measured(f, colour, deep):
+    """What the pictures of a material do to the colour of its corners, for light that is thrown back: from those that are in sight."""
+    sums = {}
+    for s in INFO['shapes']:
+        if s['sticker'] or s['clear'] or not s['index']:
+            continue
+        at, _, tint = corners(s, f)
+        q = at['gl_Position'][::max(1, s['points'] // 4000)]
+        tint, far = tint[::max(1, s['points'] // 4000)], np.maximum(q[:, 3], 1e-3)
+        x, y = ((q[:, 0] / far * 0.5 + 0.5) * W).astype(int), ((q[:, 1] / far * 0.5 + 0.5) * H).astype(int)
+        k = np.flatnonzero((q[:, 3] > 0.1) & (x >= 0) & (x < W) & (y >= 0) & (y < H))
+        k = k[np.abs(deep[y[k], x[k]] - far[k]) < 0.02 + 0.01 * far[k]]
+        a = sums.setdefault(alike(s), np.zeros(7))
+        a[:3] += colour[y[k], x[k], :3].sum(0)
+        a[3:6] += tint[k].sum(0)
+        a[6] += len(k)
+    return {key: np.clip(a[:3] / np.maximum(a[3:6], 1e-6), 0.05, 3) for key, a in sums.items() if a[6] > 50}
+
+
+def alike(s):
+    return s['way'], s['name'], s['map'], tuple(s['tint']) if not s['name'] else None, tuple(n for n, _ in s['names'])
+
+
+def shapes(colour, deep):
     """Everything in a few heaps: {(kind, picture): arrays}."""
     heaps, f = {}, np.memmap(os.path.join(folder, 'shapes.bin'), dtype=np.uint8, mode='r')
+    known = measured(f, colour, deep)
     for s in INFO['shapes']:
         if s['sticker'] or not s['index']:
             continue
         n, k = s['points'], s['stride']
-        a = np.frombuffer(f[s['at']:s['at'] + n * k * 4], dtype=np.float32).reshape(n, k)
         t = np.frombuffer(f[s['at'] + n * k * 4:s['at'] + n * k * 4 + s['index'] * 4], dtype=np.uint32).reshape(-1, 3)
-        at, c = {}, 0
-        for name, size in s['names']:
-            at[name] = a[:, c:c + size]
-            c += size
+        at, v, own = corners(s, f)
         q = at['gl_Position']
         eye = np.stack([(q[:, 0] + INFO['p8'] * -q[:, 3] * -1 * 0) / INFO['p00'], q[:, 1] / INFO['p11'], -q[:, 3]], -1).astype(np.float64)
         p = (eye @ TURN.T).astype(np.float32)
@@ -135,14 +174,11 @@ def shapes():
         used[t] = True
         new = np.cumsum(used) - 1
         tint = np.ones((n, 4), np.float32)
-        v = at.get('vPaint', at.get('vColor'))
-        if v is not None:
-            tint[:, :3] = np.clip(v[:, :3], 0, 1)
+        tint[:, :3] = np.clip(own * known.get(alike(s), PLAIN.get(s['way'], 1)), 0, 0.9)
         if s['clear']:
             tint[:, 3] = s['opacity'] * (v[:, 3] if v is not None and v.shape[1] == 4 else 1)
-        tint[:, :3] *= s['tint']
         more = np.empty((n, 3), np.float32)
-        more[:] = s['rough'], s['metal'], sum(s['glow']) / 3
+        more[:] = s['rough'], s['metal'], s['both']
         if 'vFinish' in at:                                                            # src/train/stock.js puts the metal first
             more[:, :2] = at['vFinish'][:, (1, 0) if at['vFinish'].shape[1] == 4 else (0, 1)]
         uv = at['vMapUv'] if s['map'] else np.zeros((n, 2), np.float32)
@@ -163,12 +199,14 @@ def body(name, parts, material):
     m.loops.add(t.size); m.loops.foreach_set('vertex_index', t.ravel())
     m.polygons.add(len(t)); m.polygons.foreach_set('loop_start', np.arange(0, t.size, 3, dtype=np.int32))
     m.update(calc_edges=False)
-    for key, kind, field, a in (('tint', 'FLOAT_COLOR', 'color', tint), ('more', 'FLOAT_VECTOR', 'vector', more), ('place', 'FLOAT2', 'vector', uv)):
+    for key, kind, field, a in (('tint', 'BYTE_COLOR', 'color', tint), ('more', 'FLOAT_VECTOR', 'vector', more), ('place', 'FLOAT2', 'vector', uv)):
+        if key == 'place' and name.startswith(('solid', 'glass')):
+            continue
         m.attributes.new(key, kind, 'POINT').data.foreach_set(field, a.ravel())
     m.materials.append(material)
     o = bpy.data.objects.new(name, m)
     bpy.context.scene.collection.objects.link(o)
-    say(name, f'{len(t) / 1e6:.2f} M triangles')
+    say(name, f'{len(t) / 1e6:.2f} M triangles, {len(p) / 1e6:.2f} M corners')
 
 
 # --- materials -----------------------------------------------------------------------------------------------------
@@ -212,7 +250,7 @@ def surface(name, plates, kind, cut=None):
     n = Nodes(m.node_tree)
     tint, more = n('ShaderNodeAttribute', attribute_name='tint')(), n('ShaderNodeAttribute', 1, attribute_name='more')()
     part = lambda v, i: n('ShaderNodeSeparateXYZ', i)(v)
-    camera = n('ShaderNodeLightPath')()
+    camera, run = n('ShaderNodeLightPath')(), n('ShaderNodeLightPath', 'Ray Length')()
     window = n('ShaderNodeTexCoord', 5)()
 
     def plate(key, out=0):
@@ -234,11 +272,15 @@ def surface(name, plates, kind, cut=None):
     if kind == 'leaf':                                                                                         # the sun shines through
         through = n('ShaderNodeBsdfTranslucent')(Color=n.mix(1.0, colour, (1.0, 1.0, 0.42, 1)) if False else n('ShaderNodeVectorMath', operation='MULTIPLY')(colour, (1.25, 1.2, 0.5)), Normal=normal)
         look = n('ShaderNodeMixShader')(0.38, look, through)
+    # sheets that are only seen from one side can lie a little in front of what is seen from the other (src/line draws them so)
+    behind = n.maths('MULTIPLY', n('ShaderNodeNewGeometry', 'Backfacing')(), n.maths('LESS_THAN', part(more, 2), 0.5))
+    hole = n.maths('MAXIMUM', hole, n.maths('MULTIPLY', behind, n.maths('LESS_THAN', run, 0.07)))
     if cut:
         place = n('ShaderNodeAttribute', 1, attribute_name='place')()
         solid = n.maths('MAXIMUM', n.maths('GREATER_THAN', n('ShaderNodeTexImage', 1, image=cut, extension='REPEAT')(place), 0.45), n.maths('LESS_THAN', part(place, 0), 0.0))
         hole = n.maths('MAXIMUM', hole, n.maths('MULTIPLY', n.maths('SUBTRACT', 1.0, camera), n.maths('SUBTRACT', 1.0, solid)))
     n('ShaderNodeOutputMaterial', is_active_output=True)(n('ShaderNodeMixShader')(hole, look, blank))
+    m.cycles.emission_sampling = 'NONE'                                                # or every triangle is kept as a lamp, which takes gigabytes
     return m
 
 
@@ -291,7 +333,7 @@ def main():
     normal[..., 3] = np.where(deep > 0, deep, 1e9)                                     # the sky
     colour = np.clip(dots('colour'), 0, 0.95)
     plates = {'colour': picture('colour', colour), 'normal': picture('normal', normal), 'glow': picture('glow', dots('glow'))}
-    del n, colour
+    del n
     say('dots')
     cuts = {}
     for name in INFO['pictures']:
@@ -299,8 +341,12 @@ def main():
         if f:
             w, h = map(int, f[len(name) + 1:-5].split('x'))
             cuts[name] = picture(name, np.fromfile(os.path.join(folder, f), dtype=np.uint8).reshape(h, w, 4) / np.float32(255), 'sRGB')
-    for (kind, name), parts in shapes().items():
+    heaps = shapes(colour, deep)
+    say('shapes')
+    while heaps:                                                                       # each heap is given back once it is a body
+        (kind, name), parts = heaps.popitem()
         body(f'{kind} {name}'.strip(), parts, glass() if kind == 'glass' else surface(f'{kind} {name}', plates, kind, cuts.get(name)))
+    del parts, normal, deep, colour
     world(picture('seen', sky(toward(WIDE, HIGH), SKY, True)))
     lamp = bpy.data.lights.new('sun', 'SUN')
     lamp.energy, lamp.color, lamp.angle = POWER, RAY, math.radians(0.53)
@@ -319,6 +365,7 @@ def main():
     c = s.cycles
     c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = 'CPU', int(flags.get('samples', 96)), True, 0.015
     c.use_denoising, c.denoiser, c.denoising_input_passes = True, 'OPENIMAGEDENOISE', 'RGB_ALBEDO_NORMAL'
+    c.debug_use_compact_bvh = True                                                     # millions of shapes have to fit in the memory
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 6, 3, 3, 4, 96
     c.sample_clamp_indirect, c.caustics_reflective, c.caustics_refractive = 6, False, False
     s.render.image_settings.file_format, s.render.image_settings.color_depth = 'OPEN_EXR', '32'

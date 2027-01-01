@@ -143,7 +143,7 @@
       const { material: m } = take.draw, map = m.map && m.alphaTest ? m.map : null;
       if (map && !pictures.has(map)) pictures.set(map, `map${pictures.size}`);
       Object.assign(head, {
-        tint: m.color?.toArray() ?? [1, 1, 1], rough: m.roughness ?? 1, metal: m.metalness ?? 0, opacity: m.transparent ? m.opacity : 1, clear: m.transparent && !m.polygonOffset, sticker: m.polygonOffset && m.polygonOffsetFactor < 0, name: m.name,
+        tint: m.color?.toArray() ?? [1, 1, 1], rough: m.roughness ?? 1, metal: m.metalness ?? 0, opacity: m.transparent ? m.opacity : 1, clear: m.transparent && !m.polygonOffset, sticker: m.polygonOffset && m.polygonOffsetFactor < 0, name: m.name, way: [m.customProgramCacheKey()].map((w) => (w.length < 40 ? w : ''))[0],
         glow: m.emissive ? m.emissive.toArray().map((v) => (m.emissiveMap ? 0 : v * m.emissiveIntensity)) : [0, 0, 0], map: map && pictures.get(map), both: m.side === 2, index: index.length, lid: m.stencilWrite, thing: take.draw.object.name,
       });
       waiting += points.byteLength;

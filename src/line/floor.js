@@ -199,9 +199,9 @@ const DRAW = /* glsl */ `
       float low = kind > 8.5 ? 1.0 : 0.0, row = floor(p.y / 1.65), col = floor(p.x / 0.78 + 0.5 * mod(row, 2.0));
       float a = p.x * 6.28319 / 0.13, seen = 1.0 - smoothstep(0.03, 0.075, w.x);
       float id = hash1(vec2(row + 11.0, col));
-      vec3 c = mix(vec3(0.175, 0.165, 0.145), vec3(0.215, 0.180, 0.130), low) * (0.86 + 0.26 * id) * (1.0 + 0.7 * mid + 0.5 * fine);
+      vec3 c = mix(vec3(0.175, 0.165, 0.145), vec3(0.200, 0.178, 0.148), low) * (0.86 + 0.26 * id) * (1.0 + 0.7 * mid + 0.5 * fine);
       float damp = smoothstep(0.02, 0.28, texture2D(spots, vec2(p.x / 1.9, p.y / 8.0)).r - 0.5);
-      c = mix(c, c * mix(vec3(0.62), vec3(0.50, 0.42, 0.32), low), damp * 0.8);
+      c = mix(c, c * mix(vec3(0.62), vec3(0.54, 0.49, 0.43), low), damp * 0.8);
       c *= 1.0 - seen * mix(0.28, 0.40, low) * (0.5 - 0.5 * cos(a + 3.14159 * low));     // less light down in the waves
       c *= 1.0 - 0.55 * (1.0 - smoothstep(0.004, 0.02 + w.y, mod(p.y, 1.65)));           // where one sheet lies on the next
       c *= 1.0 - 0.35 * every(p.x + 0.39 * mod(row, 2.0), w.x, 0.78, 0.007);

@@ -18,7 +18,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.interpolate import LinearNDInterpolator
-from scipy.ndimage import binary_opening, distance_transform_edt as edt, gaussian_filter, maximum_filter
+from scipy.ndimage import binary_closing, binary_opening, distance_transform_edt as edt, gaussian_filter, maximum_filter
 from scipy.spatial import cKDTree
 
 from shapely import contains_xy, prepare as prep
@@ -33,6 +33,7 @@ OUT = os.path.join(HERE, '..', 'public', 'world')
 G = json.load(open(os.path.join(OUT, 'ground.json')))
 CHUNK, MARGIN = G['chunk'], G['margin']
 SIDE = CHUNK + 2 * MARGIN
+STEP = 2.0                                                                 # metres along the line for which a slope is judged
 # usual share of plants and paving of a use of land, where the aerial view says nothing
 USUAL = {'201': (0.8, 0), '202': (0.4, 0), '203': (1, 0), '204': (0.8, 0.1), '205': (0.85, 0.1), '211': (0.2, 0.55), '212': (0.05, 0.95), '213': (0.08, 0.85), '214': (0.25, 0.5), '215': (0.05, 0.9), '216': (0.15, 0.5),
          '217': (0.55, 0.2), '218': (0.2, 0.7), '222': (0.03, 0.95), '223': (0.3, 0.4), '224': (0.5, 0.2), '231': (0.4, 0.3), '263': (0.7, 0.2)}
@@ -59,6 +60,46 @@ def prepare():
         ways += [LineString(q[::3]) for q, f in zip(cut, flags) if f[0] and len(q) > 6]
     p, on = np.concatenate(p), np.concatenate(on)
     tracks, rail, LANES = cKDTree(p), cKDTree(p[on]), unary_union(ways)
+    faced_slopes(route)
+
+
+def faced_slopes(route):
+    """Which slopes beside the line are faced with concrete, every STEP metres and on either side: where most of what the aerial view
+    shows of them is smooth and grey. Mown grass keeps 8 and more of green there, concrete -3 to 0; bare soil is redder."""
+    global MAIN, FACED, START
+    t = next(q for q in route['tracks'] if q['id'] == 'down')
+    START = t.get('start', 0)
+    s = np.linspace(START, t['length'], len(t['x']))
+    along, m = np.arange(START, t['length'], 0.5), 0.5
+    x, z = np.interp(along, s, t['x']), np.interp(along, s, t['z'])
+    left = np.stack([np.gradient(z), -np.gradient(x)], 1)
+    left /= np.hypot(*left.T)[:, None]
+    MAIN = cKDTree(np.stack([x, z], 1)), along, left
+    o = np.arange(-26, 24, m)
+    X, Z = x[:, None] + left[:, :1] * o, z[:, None] + left[:, 1:] * o
+    c = view.colour(X.ravel(), Z.ravel()).reshape(*X.shape, 3)
+    ok = np.isfinite(c[..., 0])
+    c = np.nan_to_num(c)
+    lum, exg, red = c.mean(2), 2 * c[..., 1] - c[..., 0] - c[..., 2], c[..., 0] - c[..., 2]
+    high = np.full(X.shape, np.nan)
+    for q in G['chunks']:
+        ox, oz = q['c'][0] * CHUNK, q['c'][1] * CHUNK
+        k = (X >= ox) & (X < ox + CHUNK) & (Z >= oz) & (Z < oz + CHUNK)
+        if k.any():
+            raw = np.fromfile(os.path.join(OUT, 'ground.bin'), np.uint16, q['v'][1] * 3, offset=q['v'][0]).reshape(-1, 3) / 100.0
+            high[k] = LinearNDInterpolator(raw[:, [0, 2]] - G['pad'] + np.array([ox, oz]), raw[:, 1])(X[k], Z[k])
+    slope = np.hypot(*np.gradient(gaussian_filter(np.nan_to_num(high), 1.2), m)) > 0.33
+    rough = np.sqrt(np.maximum(gaussian_filter(lum * lum, 1.8) - gaussian_filter(lum, 1.8) ** 2, 0))
+    mean = lambda a: gaussian_filter(a, 2.4)
+    grey = slope & ok & (mean(exg) < 3) & (mean(red) < 18.5) & (lum > 118) & (lum < 215) & (rough < 14)
+    known = slope & ok & ~((lum < 105) & (exg < 5))                        # not what lies in the shade
+    FACED = []
+    for side in (o < -5.5, o > 3.5):
+        n = lambda a: gaussian_filter((a & side).sum(1).astype(np.float32), 7 / m)[:: int(STEP / m)] * m
+        a = np.pad((n(grey) > 0.45 * n(known)) & (n(known) > 1.2), 20)
+        a = binary_opening(binary_closing(a, np.ones(int(40 / STEP) + 1)), np.ones(int(16 / STEP) + 1))
+        FACED.append(a[20:-20])
+    FACED = np.array(FACED)
 
 
 def clean(rings):
@@ -156,13 +197,13 @@ def picture(c):
         bed = np.clip((8 - d) / 3, 0, 1)
         paved = paved * (1 - bed) + 0.5 * bed
         plants = plants * (1 - 0.75 * np.clip((4.5 - d) / 2, 0, 1))
-    if near:                                                               # slopes of the line with a smooth grey skin are faced with concrete (mown grass keeps 8 and more of green, concrete -3 to 0; bare soil is redder)
-        flat = np.sqrt(np.maximum(gaussian_filter(lum * lum, 0.9 / m) - gaussian_filter(lum, 0.9 / m) ** 2, 0))
-        beside = tracks.query(P, distance_upper_bound=30)[0].reshape(size, size) < 30
-        faced = ok & beside & (road < 0.5) & (gaussian_filter(exg, 1.2 / m) < 3) & (gaussian_filter(c3[..., 0] - c3[..., 2], 1.2 / m) < 18.5) & (lum > 126) & (lum < 215) & (flat < 14) & (steepness(c, X, Z) > 0.33)
-        share_ = gaussian_filter(binary_opening(faced).astype(np.float32), 1.8 / m)                # what lies between faced places is faced as well
-        faced = (share_ > 0.22) & beside & (road < 0.5) & (gaussian_filter(exg, 0.8 / m) < 6) & (steepness(c, X, Z) > 0.28)
-        faced = np.clip(gaussian_filter(faced.astype(np.float32), 0.5 / m) * 3 - 0.5, 0, 1)
+    if near:                                                               # slopes of the line that are faced with concrete, from foot to top
+        away, k_ = MAIN[0].query(P, distance_upper_bound=45)
+        k_ = np.minimum(k_, len(MAIN[1]) - 1)
+        side = np.einsum('ij,ij->i', P - MAIN[0].data[k_], MAIN[2][k_]) > 0
+        faced = FACED[side.astype(int), np.clip(((MAIN[1][k_] - START) / STEP).astype(int), 0, FACED.shape[1] - 1)].reshape(size, size) & np.isfinite(away).reshape(size, size)
+        faced &= (tracks.query(P, distance_upper_bound=24)[0].reshape(size, size) < 24) & (road < 0.5) & (steepness(c, X, Z) > 0.27)
+        faced = np.clip(gaussian_filter(binary_opening(faced, iterations=2).astype(np.float32), 0.35 / m) * 3 - 0.8, 0, 1)
         paved, plants = paved * (1 - faced) + faced, plants * (1 - faced)
     grow = lambda q: half((edt(np.isin(use, [codes.index(q) + 1])) / k > 0.45).astype(np.float32))
     rice, crop = grow('201'), grow('202')

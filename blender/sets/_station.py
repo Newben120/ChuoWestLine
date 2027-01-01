@@ -273,9 +273,9 @@ class Station:
                             elif cover == 'slate':                           # the waves are drawn (src/line/floor.js)
                                 c, d_ = st.point(b, od, hd + thick), st.point(a, ob, hb + thick)
                                 w, x0, x1 = lift.length, a - s0, b - s0
-                                p.drawn([(q0, (x0, 0)), (q1, (x1, 0)), (c, (x1, w)), (d_, (x0, w))], (SLATES / 10, 0, 0.5, 0))
+                                p.drawn([(d_, (x0, w)), (c, (x1, w)), (q1, (x1, 0)), (q0, (x0, 0))], (SLATES / 10, 0, 0.5, 0))
                                 g = UP * 0.02
-                                p.drawn([(q1 - g, (x1, 0)), (q0 - g, (x0, 0)), (d_ - g, (x0, w)), (c - g, (x1, w))], (SLATES_BELOW / 10, 0, 0.5, 0))
+                                p.drawn([(c - g, (x1, w)), (d_ - g, (x0, w)), (q0 - g, (x0, 0)), (q1 - g, (x1, 0))], (SLATES_BELOW / 10, 0, 0.5, 0))
                             elif level == 0 or (level == 1 and cover == 'folded'):
                                 ribs(p, q0, q1, lift, top_mat, pitch if level == 0 else 1.0, depth, wide=0.28, slope=0.14, both=low_mat, lift_b=st.point(b, od, hd + thick) - q1)
                             else:
